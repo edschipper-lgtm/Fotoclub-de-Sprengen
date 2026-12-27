@@ -70,7 +70,7 @@ const lightboxCounterEl = document.getElementById('lightbox-counter');
 function openLightbox(images, index) {
   if (!images.length) return;
   lightboxImages = images;
-  lightboxIndex = (index + images.length) % images.length;
+  lightboxIndex = (index + images.length) % lightboxImages.length;
   updateLightboxView();
   lightboxEl.classList.add('open');
 }
@@ -368,6 +368,68 @@ function renderLedenPage(root) {
   document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
 }
 
+function renderContactPage(root, updatedLabel) {
+  root.innerHTML = `
+    <div class="card">
+      <div class="page-header">
+        <h2 style="margin:0;">✉ Contact</h2>
+        <button type="button" class="btn" id="btn-back-home">← Terug</button>
+      </div>
+
+      <div class="contact-grid">
+        <section class="contact-section" aria-label="Bestuur">
+          <h3>Bestuur Fotoclub De Sprengen</h3>
+          <ul class="contact-list">
+            <li><strong>Voorzitter:</strong> Wim Holtrop</li>
+            <li><strong>Secretaris:</strong> Martin Mornout</li>
+            <li><strong>2e Secretaris:</strong> Ed Schipper</li>
+            <li><strong>Penningmeester:</strong> Gerhard Tibben</li>
+            <li><strong>Bestuurslid:</strong> Miranda van Triest</li>
+            <li><strong>Bestuurslid:</strong> Babs Boelens</li>
+            <li><strong>Bestuurslid:</strong> Martin Dijkslag</li>
+          </ul>
+        </section>
+
+        <section class="contact-section" aria-label="Bezoekadres">
+          <h3>Bezoekadres</h3>
+          <p class="text-block" style="margin:0 0 8px;">
+            <strong>Dorpshuis De Heerd</strong><br />
+            Griftstraat 8 in Heerde
+          </p>
+          <p class="text-block" style="margin:0; font-size:14px; color:#3c5568;">
+            De ledenavonden zijn de 3e dinsdag van de maand en beginnen om 19.30 uur.
+          </p>
+        </section>
+
+        <section class="contact-section" aria-label="Correspondentie">
+          <h3>Correspondentie</h3>
+          <p class="text-block" style="margin:0 0 10px;">
+            <strong>Secretariaat</strong><br />
+            p/a M. Mornout<br />
+            Prof. Jonkerlaan 2<br />
+            8181 GJ Heerde
+          </p>
+          <a class="contact-email-btn" href="mailto:fotoclubdesprengen@gmail.com">
+            ✉ E-mail: fotoclubdesprengen@gmail.com
+          </a>
+        </section>
+
+        <section class="contact-section" aria-label="Stuur ons een bericht">
+          <h3>Stuur ons een bericht</h3>
+          <p class="text-block" style="margin:0 0 10px;">
+            Heeft u een vraag of wilt u ons iets melden? Stuur ons een bericht en we laten zo snel mogelijk iets horen.
+          </p>
+          <a class="contact-email-btn" href="mailto:fotoclubdesprengen@gmail.com?subject=Bericht%20via%20Fotoclub%20De%20Sprengen%20app">
+            ✉ Bericht versturen
+          </a>
+        </section>
+      </div>
+      <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(updatedLabel || 'onbekend')}</p>
+    </div>
+  `;
+  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+}
+
 async function renderPage(key) {
   const root = document.getElementById('app-root');
   document.querySelectorAll('#main-nav .nav-btn').forEach((btn) => {
@@ -387,6 +449,11 @@ async function renderPage(key) {
     const pages = data.pages || {};
     const programEntry = getPageEntry(pages, 'jaarprogramma');
     const meetings = parseProgramMeetings(programEntry);
+
+    if (key === 'contact') {
+      renderContactPage(root, data.updated);
+      return;
+    }
 
     if (key === 'home') {
       const todayIso = new Date().toISOString().slice(0, 10);
@@ -556,64 +623,3 @@ renderPage('home');
 `;
   document.head.appendChild(s);
 })();
-
-function renderContactPage(root) {
-  root.innerHTML = `
-    <div class="card">
-      <div class="page-header">
-        <h2 style="margin:0;">✉ Contact</h2>
-        <button type="button" class="btn" id="btn-back-home">← Terug</button>
-      </div>
-
-      <div class="contact-grid">
-        <section class="contact-section" aria-label="Bestuur">
-          <h3>Bestuur Fotoclub De Sprengen</h3>
-          <ul class="contact-list">
-            <li><strong>Voorzitter:</strong> Wim Holtrop</li>
-            <li><strong>Secretaris:</strong> Martin Mornout</li>
-            <li><strong>2e Secretaris:</strong> Ed Schipper</li>
-            <li><strong>Penningmeester:</strong> Gerhard Tibben</li>
-            <li><strong>Bestuurslid:</strong> Miranda van Triest</li>
-            <li><strong>Bestuurslid:</strong> Babs Boelens</li>
-            <li><strong>Bestuurslid:</strong> Martin Dijkslag</li>
-          </ul>
-        </section>
-
-        <section class="contact-section" aria-label="Bezoekadres">
-          <h3>Bezoekadres</h3>
-          <p class="text-block" style="margin:0 0 8px;">
-            <strong>Dorpshuis De Heerd</strong><br />
-            Griftstraat 8 in Heerde
-          </p>
-          <p class="text-block" style="margin:0; font-size:14px; color:#3c5568;">
-            De ledenavonden zijn de 3e dinsdag van de maand en beginnen om 19.30 uur.
-          </p>
-        </section>
-
-        <section class="contact-section" aria-label="Correspondentie">
-          <h3>Correspondentie</h3>
-          <p class="text-block" style="margin:0 0 10px;">
-            <strong>Secretariaat</strong><br />
-            p/a M. Mornout<br />
-            Prof. Jonkerlaan 2<br />
-            8181 GJ Heerde
-          </p>
-          <a class="contact-email-btn" href="mailto:fotoclubdesprengen@gmail.com">
-            ✉ E-mail: fotoclubdesprengen@gmail.com
-          </a>
-        </section>
-
-        <section class="contact-section" aria-label="Stuur ons een bericht">
-          <h3>Stuur ons een bericht</h3>
-          <p class="text-block" style="margin:0 0 10px;">
-            Heeft u een vraag of wilt u ons iets melden? Stuur ons een bericht en we laten zo snel mogelijk iets horen.
-          </p>
-          <a class="contact-email-btn" href="mailto:fotoclubdesprengen@gmail.com?subject=Bericht%20via%20Fotoclub%20De%20Sprengen%20app">
-            ✉ Bericht versturen
-          </a>
-        </section>
-      </div>
-    </div>
-  `;
-  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
-}
