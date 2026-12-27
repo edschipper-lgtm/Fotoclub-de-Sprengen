@@ -1,10 +1,10 @@
-const APP_VERSION = 'v1.7';
+const APP_VERSION = 'v1.8';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
-const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbwygxRsnKb2V8m6NGVhtmMvxTqtv9fyq2ZiqG3amauzPlWknhVuz_hH13EPYHNKdXSO/exec';
+const PORTAL_EXEC_URL = 'HIER_JOUW_LEDENPORTAAL_EXEC_URL';
 
-// Losse upload-URL zoals in Login.html vermeld
-const UPLOAD_URL = PORTAL_EXEC_URL;
+// Aparte upload-URL voor het maandfoto-uploadformulier (zoals in Login.html)
+const UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbwygxRsnKb2V8m6NGVhtmMvxTqtv9fyq2ZiqG3amauzPlWknhVuz_hH13EPYHNKdXSO/exec';
 
 document.title = `Fotoclub De Sprengen ${APP_VERSION}`;
 const badgeEl = document.getElementById('app-version-badge');
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.7//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.8//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -332,17 +332,18 @@ function renderEntryContent(entry, key) {
 }
 
 function renderLedenPage(root) {
-  root.innerHTML = `
-    <div class="card">
-      <div class="page-header">
-        <h2 style="margin:0;">🔒 Ledenportaal</h2>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <a href="${escapeHtml(PORTAL_EXEC_URL)}" target="_blank" rel="noopener" class="btn btn-outline">↗ Open in nieuw tabblad</a>
-          <button type="button" class="btn" id="btn-back-home">← Terug</button>
-        </div>
-      </div>
+  const needsPortalUrl = !PORTAL_EXEC_URL || PORTAL_EXEC_URL.startsWith('HIER_');
+  const contentHtml = needsPortalUrl
+    ? `
       <div class="status-box warn">
-        Het ledenportaal (<code>Login.html</code> + <code>Code.gs</code>) draait via Google Apps Script met server-side wachtwoordcontrole, PDF-viewer en maandfoto-upload.
+        <strong>Nog één stap:</strong> Vul bovenaan in <code>app.js</code> bij <code>PORTAL_EXEC_URL</code> de aparte <code>/exec</code>-URL in van het <strong>Ledenportaal</strong> Apps Script-project (met <code>Code.gs</code>, <code>Login.html</code> en <code>CLUBLEDEN_FOLDER_ID</code>).<br />
+        Zodra die URL is ingevuld, zie je hier eerst het wachtwoordformulier (met <em>Wachtwoord tonen</em>), daarna de mappen <strong>Clubavond</strong> en <strong>Opdrachten maandfoto</strong> en de knop <strong>📷 Maandfoto insturen</strong>.
+      </div>
+      <p class="text-block">De aparte upload-URL (<code>UPLOAD_URL</code>) staat al goed ingesteld voor het maandfoto-formulier.</p>
+    `
+    : `
+      <div class="status-box warn">
+        Het ledenportaal (<code>Login.html</code> + <code>Code.gs</code>) draait via Google Apps Script met server-side wachtwoordcontrole, mappen/PDF-viewer en maandfoto-upload.
       </div>
       <div class="portal-frame-wrap">
         <iframe
@@ -352,6 +353,18 @@ function renderLedenPage(root) {
           allow="fullscreen"
         ></iframe>
       </div>
+    `;
+
+  root.innerHTML = `
+    <div class="card">
+      <div class="page-header">
+        <h2 style="margin:0;">🔒 Ledenportaal</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${needsPortalUrl ? '' : `<a href="${escapeHtml(PORTAL_EXEC_URL)}" target="_blank" rel="noopener" class="btn btn-outline">↗ Open in nieuw tabblad</a>`}
+          <button type="button" class="btn" id="btn-back-home">← Terug</button>
+        </div>
+      </div>
+      ${contentHtml}
       <p class="meta-note">Versie ${APP_VERSION} · Controleer in Apps Script dat <em>Wie heeft toegang</em> op <strong>Iedereen</strong> staat en <code>XFrameOptionsMode.ALLOWALL</code> actief is.</p>
     </div>
   `;
