@@ -1,9 +1,9 @@
 {
-  "name": "Fotoclub De Sprengen v1.1",
-  "short_name": "De Sprengen v1.1",
+  "name": "Fotoclub De Sprengen v1.2",
+  "short_name": "De Sprengen v1.2",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f3f6f9",
   "theme_color": "#145374",
-  "description": "Webapp voor Fotoclub De Sprengen (versie 1.1)"
+  "description": "Webapp voor Fotoclub De Sprengen (versie 1.2)"
 }

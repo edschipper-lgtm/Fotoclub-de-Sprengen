@@ -1,9 +1,18 @@
-const APP_VERSION = 'v1.1';
+const APP_VERSION = 'v1.2';
 
 document.title = `Fotoclub De Sprengen ${APP_VERSION}`;
 const badgeEl = document.getElementById('app-version-badge');
 if (badgeEl) {
   badgeEl.textContent = APP_VERSION;
+}
+
+const logoImg = document.getElementById('header-logo-img');
+const logoFallback = document.getElementById('header-logo-fallback');
+if (logoImg) {
+  logoImg.addEventListener('error', () => {
+    logoImg.style.display = 'none';
+    if (logoFallback) logoFallback.style.display = 'block';
+  });
 }
 
 const PAGE_LABELS = {
@@ -16,6 +25,9 @@ const PAGE_LABELS = {
   expo: '🖼 EXPO',
   contact: '✉ Contact',
   leden: '🔒 Leden',
+  month: '📷 Maandfoto’s',
+  relay: '🔁 Estafettefoto’s',
+  photomembers: '👥 Fotopagina’s van leden',
 };
 
 let siteData = null;
@@ -32,16 +44,18 @@ async function loadSiteContent() {
 
 function getPageEntry(pages, key) {
   if (!pages) return null;
-  // Directe match + veilige fallbacks voor oude/nieuwe sleutelnamen in site-content.json
   const aliases = {
+    home: ['home'],
     nieuws: ['nieuws', 'news'],
-    activiteiten: ['activiteiten', 'activiteiten-1', 'activities'],
-    jaarprogramma: ['jaarprogramma', 'programma'],
-    fotos: ['fotos', 'foto-s'],
+    activiteiten: ['activiteiten', 'events', 'activiteiten-1', 'activities'],
+    jaarprogramma: ['jaarprogramma', 'program', 'programma'],
+    fotos: ['fotos', 'gallery', 'foto-s'],
     workshopfoto: ['workshopfoto', 'workshops'],
     expo: ['expo'],
     contact: ['contact'],
-    home: ['home'],
+    month: ['month', 'maandfoto'],
+    relay: ['relay', 'estafette'],
+    photomembers: ['photomembers', 'ledenfotos'],
   };
   const candidates = aliases[key] || [key];
   for (const c of candidates) {
@@ -59,10 +73,41 @@ function escapeHtml(str) {
     .replaceAll("'", '&#39;');
 }
 
+function renderEntryContent(entry, key) {
+  const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+  const images = Array.isArray(entry.images) ? entry.images : [];
+  const links = Array.isArray(entry.links) ? entry.links : [];
+  const groups = Array.isArray(entry.groups) ? entry.groups : [];
+
+  const blocksHtml = blocks.length
+    ? blocks.map((b) => `<p class="text-block">${escapeHtml(b)}</p>`).join('')
+    : '';
+
+  const linksHtml = links.length
+    ? `<ul class="link-list">${links.map((l) => `<li><a href="${escapeHtml(l.href || '#')}" target="_blank" rel="noopener">${escapeHtml(l.text || l.href)}</a></li>`).join('')}</ul>`
+    : '';
+
+  let mediaHtml = '';
+  if (groups.length) {
+    mediaHtml = groups.map((g) => {
+      const gBlocks = Array.isArray(g.blocks) ? g.blocks.map((b) => `<p class="text-block">${escapeHtml(b)}</p>`).join('') : '';
+      const gImgs = Array.isArray(g.images) && g.images.length
+        ? `<div class="img-grid">${g.images.map((src) => `<img src="${escapeHtml(src)}" alt="${escapeHtml(g.title || key)}" loading="lazy" />`).join('')}</div>`
+        : '';
+      return `<h3 class="group-title">${escapeHtml(g.title || 'Foto’s')}</h3>${gBlocks}${gImgs}`;
+    }).join('');
+  } else if (images.length) {
+    mediaHtml = `<div class="img-grid">${images.map((src) => `<img src="${escapeHtml(src)}" alt="${escapeHtml(entry.title || key)}" loading="lazy" />`).join('')}</div>`;
+  }
+
+  return `${blocksHtml}${linksHtml}${mediaHtml || (!blocksHtml ? '<p class="text-block">Geen inhoud beschikbaar.</p>' : '')}`;
+}
+
 async function renderPage(key) {
   const root = document.getElementById('app-root');
   document.querySelectorAll('#main-nav .nav-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.page === key);
+    const isPhotosSub = ['month', 'relay', 'photomembers'].includes(key);
+    btn.classList.toggle('active', btn.dataset.page === key || (isPhotosSub && btn.dataset.page === 'fotos'));
   });
 
   if (key === 'leden') {
@@ -86,6 +131,18 @@ async function renderPage(key) {
     const pages = data.pages || {};
     const entry = getPageEntry(pages, key);
 
+    let subNavHtml = '';
+    if (key === 'fotos' || ['month', 'relay', 'photomembers'].includes(key)) {
+      subNavHtml = `
+        <div class="sub-nav">
+          <button class="btn" data-sub="month">Maandfoto’s</button>
+          <button class="btn" data-sub="workshopfoto">Foto’s uit workshops</button>
+          <button class="btn" data-sub="relay">Estafettefoto’s</button>
+          <button class="btn" data-sub="photomembers">Fotopagina’s van leden</button>
+        </div>
+      `;
+    }
+
     if (!entry) {
       root.innerHTML = `
         <div class="card">
@@ -93,43 +150,29 @@ async function renderPage(key) {
             <h2 style="margin:0;">${PAGE_LABELS[key] || escapeHtml(key)}</h2>
             <button class="btn" id="btn-back-home">← Terug</button>
           </div>
+          ${subNavHtml}
           <p class="text-block">Voor <strong>${escapeHtml(key)}</strong> is nog geen inhoud gevonden in <code>site-content.json</code>.</p>
           <p class="meta-note">Beschikbare sleutels: ${escapeHtml(Object.keys(pages).join(', ') || 'geen')}</p>
         </div>
       `;
-      document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
-      return;
+    } else {
+      root.innerHTML = `
+        <div class="card">
+          <div class="page-header">
+            <h2 style="margin:0;">${PAGE_LABELS[key] || escapeHtml(entry.title || key)}</h2>
+            <button class="btn" id="btn-back-home">← Terug</button>
+          </div>
+          ${subNavHtml}
+          ${renderEntryContent(entry, key)}
+          <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
+        </div>
+      `;
     }
 
-    const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
-    const images = Array.isArray(entry.images) ? entry.images : [];
-    const links = Array.isArray(entry.links) ? entry.links : [];
-
-    const blocksHtml = blocks.length
-      ? blocks.map((b) => `<p class="text-block">${escapeHtml(b)}</p>`).join('')
-      : '<p class="text-block">Nog geen tekstregels beschikbaar.</p>';
-
-    const imagesHtml = images.length
-      ? `<div class="img-grid">${images.map((src) => `<img src="${escapeHtml(src)}" alt="${escapeHtml(entry.title || key)}" loading="lazy" />`).join('')}</div>`
-      : '';
-
-    const linksHtml = links.length
-      ? `<ul class="link-list">${links.map((l) => `<li><a href="${escapeHtml(l.href || '#')}" target="_blank" rel="noopener">${escapeHtml(l.text || l.href)}</a></li>`).join('')}</ul>`
-      : '';
-
-    root.innerHTML = `
-      <div class="card">
-        <div class="page-header">
-          <h2 style="margin:0;">${PAGE_LABELS[key] || escapeHtml(entry.title || key)}</h2>
-          <button class="btn" id="btn-back-home">← Terug</button>
-        </div>
-        ${blocksHtml}
-        ${linksHtml}
-        ${imagesHtml}
-        <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
-      </div>
-    `;
     document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+    document.querySelectorAll('[data-sub]').forEach((btn) => {
+      btn.addEventListener('click', () => renderPage(btn.dataset.sub));
+    });
   } catch (err) {
     root.innerHTML = `
       <div class="card">
@@ -144,4 +187,4 @@ document.querySelectorAll('#main-nav .nav-btn').forEach((btn) => {
   btn.addEventListener('click', () => renderPage(btn.dataset.page));
 });
 
-renderPage('nieuws');
+renderPage('home');

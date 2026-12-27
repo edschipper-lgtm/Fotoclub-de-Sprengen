@@ -1,9 +1,10 @@
-const CACHE_NAME = 'fotoclub-de-sprengen-v1.1';
+const CACHE_NAME = 'fotoclub-de-sprengen-v1.2';
 const ASSETS = [
   './',
   './index.html',
   './app.js',
   './manifest.webmanifest',
+  './logo.jpg',
   './site-content.json'
 ];
 
