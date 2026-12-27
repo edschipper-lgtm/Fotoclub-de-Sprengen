@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.17';
+const APP_VERSION = 'v1.18';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.17//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.18//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -299,6 +299,144 @@ function bindIcsButtons(meetings) {
       if (m) downloadIcs(m);
     });
   });
+}
+
+
+function renderRelayEntryContent(entry) {
+  const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+  const groups = Array.isArray(entry.groups) ? entry.groups : [];
+  const images = Array.isArray(entry.images) ? entry.images : [];
+
+  const seasonRe = /^(20\d{2}\s*-\s*20\d{2})$/;
+  const seriesRe = /^serie\s+[a-z0-9]+$/i;
+
+  const seasons = [];
+  let currentSeason = null;
+  let currentSeries = null;
+
+  for (const raw of blocks) {
+    const line = String(raw || '').trim();
+    if (!line) continue;
+    if (/^estafette-?foto'?s$/i.test(line)) continue;
+
+    if (seasonRe.test(line)) {
+      currentSeason = {
+        title: line.replace(/\s*-\s*/, '–'),
+        series: [],
+        images: [],
+      };
+      seasons.push(currentSeason);
+      currentSeries = null;
+    } else if (seriesRe.test(line)) {
+      if (!currentSeason) {
+        currentSeason = { title: 'Seizoen', series: [], images: [] };
+        seasons.push(currentSeason);
+      }
+      currentSeries = { title: line, images: [] };
+      currentSeason.series.push(currentSeries);
+    } else if (currentSeries) {
+      currentSeries.note = currentSeries.note ? currentSeries.note + ' ' + line : line;
+    } else if (currentSeason) {
+      currentSeason.note = currentSeason.note ? currentSeason.note + ' ' + line : line;
+    }
+  }
+
+  // Koppel groups indien aanwezig
+  for (const g of groups) {
+    const gTitle = String(g.title || '').trim();
+    const gImgs = Array.isArray(g.images) ? g.images : (Array.isArray(g.items) ? g.items : []);
+    if (!gImgs.length && !gTitle) continue;
+    const matchedSeason = seasons.find((s) => gTitle && s.title.toLowerCase().includes(gTitle.toLowerCase()));
+    if (matchedSeason) {
+      matchedSeason.images.push(...gImgs);
+    } else {
+      seasons.push({ title: gTitle || 'Estafette', series: [], images: gImgs });
+    }
+  }
+
+  // Verdeel losse images over de seizoenen/series als er geen groepen zijn
+  const allFlatImages = Array.isArray(images) ? images : [];
+  const hasAnyGroupImages = seasons.some((s) => s.images.length > 0 || s.series.some((sr) => sr.images.length > 0));
+  if (allFlatImages.length && !hasAnyGroupImages && seasons.length) {
+    const buckets = [];
+    for (const s of seasons) {
+      if (s.series.length) {
+        for (const sr of s.series) buckets.push(sr);
+      } else {
+        buckets.push(s);
+      }
+    }
+    if (buckets.length === 1) {
+      buckets[0].images.push(...allFlatImages);
+    } else {
+      // Als er een seizoens-match is in URL/bestandsnaam, gebruik die; anders verdeel evenredig
+      let matchedAny = false;
+      for (const img of allFlatImages) {
+        const src = extractImgSrc(img).toLowerCase();
+        const target = seasons.find((s) => {
+          const years = s.title.match(/20\d{2}/g) || [];
+          return years.some((y) => src.includes(y));
+        });
+        if (target) {
+          matchedAny = true;
+          (target.series[0] || target).images.push(img);
+        }
+      }
+      if (!matchedAny) {
+        const perBucket = Math.max(1, Math.ceil(allFlatImages.length / buckets.length));
+        allFlatImages.forEach((img, idx) => {
+          const bIdx = Math.min(buckets.length - 1, Math.floor(idx / perBucket));
+          buckets[bIdx].images.push(img);
+        });
+      }
+    }
+  }
+
+  if (!seasons.length) {
+    return renderEntryContent(entry, 'relay');
+  }
+
+  const renderCards = (list, labelPrefix) => {
+    const valid = (list || []).map((item, idx) => {
+      const src = extractImgSrc(item);
+      if (!src) return '';
+      const caption = extractImgCaption(item, `${labelPrefix} ${idx + 1}`);
+      return `
+        <figure class="relay-img-card">
+          <img src="${escapeHtml(src)}" alt="${escapeHtml(caption)}" loading="lazy" />
+          <figcaption>${escapeHtml(caption)}</figcaption>
+        </figure>
+      `;
+    }).filter(Boolean).join('');
+    return valid ? `<div class="relay-img-grid">${valid}</div>` : '';
+  };
+
+  const seasonsHtml = seasons.map((s) => {
+    const seriesHtml = s.series.length
+      ? `<div class="relay-series-grid">${s.series.map((sr) => `
+          <div class="relay-series-card">
+            <h4 class="relay-series-title">${escapeHtml(sr.title)}</h4>
+            ${sr.note ? `<p class="text-block" style="margin:0 0 8px;">${escapeHtml(sr.note)}</p>` : ''}
+            ${renderCards(sr.images, `${s.title} ${sr.title}`) || '<p class="text-block" style="margin:0; color:#52687a; font-size:13px;">Geen foto’s gekoppeld voor deze serie.</p>'}
+          </div>
+        `).join('')}</div>`
+      : '';
+
+    const directImgsHtml = renderCards(s.images, s.title);
+
+    return `
+      <section class="relay-season">
+        <div class="relay-season-header">
+          <h3 class="relay-season-title">Seizoen ${escapeHtml(s.title)}</h3>
+        </div>
+        ${s.note ? `<p class="text-block" style="margin:0 0 10px;">${escapeHtml(s.note)}</p>` : ''}
+        ${seriesHtml}
+        ${directImgsHtml}
+      </section>
+    `;
+  }).join('');
+
+  return `<div class="relay-sections">${seasonsHtml}</div>`;
 }
 
 function renderEntryContent(entry, key) {
@@ -692,7 +830,7 @@ async function renderPage(key) {
             <button class="btn" id="btn-back-home">← Terug</button>
           </div>
           ${subNavHtml}
-          ${key === 'month' ? renderMonthEntryContent(entry) : renderEntryContent(entry, key)}
+          ${key === 'month' ? renderMonthEntryContent(entry) : (key === 'relay' ? renderRelayEntryContent(entry) : renderEntryContent(entry, key))}
           <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
         </div>
       `;
@@ -900,6 +1038,91 @@ renderPage('home');
 }
 .month-img-card figcaption {
   padding: 6px 8px;
+  font-size: 12px;
+  color: #3c5568;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+`;
+  document.head.appendChild(s);
+})();
+
+
+/* RELAY_GALLERY_STYLES */
+(function(){
+  const s = document.createElement('style');
+  s.textContent = `
+.relay-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 10px;
+}
+.relay-season {
+  border: 1px solid #d7e3ec;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #f8fbfd;
+}
+.relay-season-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #dce6ee;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+.relay-season-title {
+  margin: 0;
+  font-size: 17px;
+  color: #123653;
+}
+.relay-series-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.relay-series-card {
+  background: #fff;
+  border: 1px solid #dce6ee;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.relay-series-title {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #18577e;
+  text-transform: capitalize;
+}
+.relay-img-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .relay-img-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+.relay-img-card {
+  margin: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #dce6ee;
+  background: #f8fbfd;
+}
+.relay-img-card img {
+  display: block;
+  width: 100%;
+  height: 155px;
+  object-fit: cover;
+}
+.relay-img-card figcaption {
+  padding: 5px 8px;
   font-size: 12px;
   color: #3c5568;
   white-space: nowrap;
