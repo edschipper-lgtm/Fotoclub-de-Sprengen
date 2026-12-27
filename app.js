@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.22';
+const APP_VERSION = 'v2.0';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.22//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v2.0//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -545,10 +545,12 @@ function extractMemberEntries(entry) {
 
   const list = found.length ? found : knownNames.map((name) => ({ name, href: '', images: [], text: '', blocks: [] }));
   const extraPages = (siteData && (siteData.memberPages || siteData.members || (siteData.pages && siteData.pages.memberPages))) || null;
+  const allPages = (siteData && siteData.pages) || {};
 
   return list.map((m) => {
     const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const extra = extraPages && (extraPages[slug] || extraPages[m.name] || extraPages[m.name.toLowerCase()]);
+    const pageKeyCandidate = allPages['member-' + slug] || allPages['lid-' + slug] || allPages[slug];
+    const extra = (extraPages && (extraPages[slug] || extraPages[m.name] || extraPages[m.name.toLowerCase()])) || pageKeyCandidate;
     let extraBlocks = [];
     let extraImages = [];
     let extraHref = '';
@@ -627,11 +629,31 @@ function renderMemberDetailPage(root, entry, memberIdx, updatedLabel) {
         </div>
         <h3 class="member-page-photos-title">Foto’s</h3>
         ${imgsHtml}
+        ${m.href ? `
+          <div style="margin-top:16px; border:1px solid #dce6ee; border-radius:10px; overflow:hidden; background:#fff;">
+            <div style="padding:10px 14px; background:#f0f5f9; border-bottom:1px solid #dce6ee; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:13.5px; color:#123653;">Clubwebsite weergave (${escapeHtml(m.name)})</strong>
+              <button type="button" class="btn btn-outline" id="btn-toggle-member-embed">Toon/verberg website-venster</button>
+            </div>
+            <div id="member-embed-wrap" style="display:none;">
+              <iframe
+                src="${escapeHtml(m.href)}"
+                title="${escapeHtml(m.name)} op Fotoclub De Sprengen"
+                style="width:100%; height:720px; border:0; display:block;"
+                loading="lazy"
+              ></iframe>
+            </div>
+          </div>
+        ` : ''}
       </div>
       <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(updatedLabel || 'onbekend')}</p>
     </div>
   `;
 
+  document.getElementById('btn-toggle-member-embed')?.addEventListener('click', () => {
+    const wrap = document.getElementById('member-embed-wrap');
+    if (wrap) wrap.style.display = wrap.style.display === 'none' ? 'block' : 'none';
+  });
   document.getElementById('btn-back-members')?.addEventListener('click', () => renderPage('photomembers'));
   bindLightboxToPageImages();
 }
