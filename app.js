@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.20';
+const APP_VERSION = 'v1.21';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.20//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.21//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -473,8 +473,8 @@ function extractMemberEntries(entry) {
       }
       return;
     }
-    const gText = g && (g.text || g.bio || g.description) ? String(g.text || g.bio || g.description).trim() : '';
-    const gBlocks = g && Array.isArray(g.blocks) ? g.blocks.map((b) => String(b).trim()).filter(Boolean) : [];
+    const gText = '';
+    const gBlocks = [];
     found.push({
       name: clean,
       href: href && href !== 'undefined' ? href : '',
@@ -785,6 +785,7 @@ function renderMonthEntryContent(entry) {
 
 
 function renderLedenPage(root) {
+  const key = 'leden';
   const needsPortalUrl = !PORTAL_EXEC_URL || PORTAL_EXEC_URL.startsWith('HIER_');
   const contentHtml = needsPortalUrl
     ? `
@@ -818,10 +819,11 @@ function renderLedenPage(root) {
       <p class="meta-note">Versie ${APP_VERSION} · Controleer in Apps Script dat <em>Wie heeft toegang</em> op <strong>Iedereen</strong> staat en <code>XFrameOptionsMode.ALLOWALL</code> actief is.</p>
     </div>
   `;
-  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage(getBackTarget(key)));
 }
 
 function renderContactPage(root, updatedLabel) {
+  const key = 'contact';
   root.innerHTML = `
     <div class="card">
       <div class="page-header">
@@ -879,7 +881,26 @@ function renderContactPage(root, updatedLabel) {
       <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(updatedLabel || 'onbekend')}</p>
     </div>
   `;
-  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage(getBackTarget(key)));
+}
+
+const PARENT_PAGE = {
+  home: 'home',
+  nieuws: 'home',
+  activiteiten: 'home',
+  jaarprogramma: 'home',
+  fotos: 'home',
+  workshopfoto: 'fotos',
+  expo: 'home',
+  contact: 'home',
+  leden: 'home',
+  month: 'fotos',
+  relay: 'fotos',
+  photomembers: 'fotos',
+};
+
+function getBackTarget(currentKey) {
+  return PARENT_PAGE[currentKey] || 'home';
 }
 
 async function renderPage(key) {
@@ -957,10 +978,7 @@ async function renderPage(key) {
           <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
         </div>
       `;
-      document.getElementById('btn-back-home')?.addEventListener('click', () => {
-      if (key === 'workshopfoto') renderPage('fotos');
-      else renderPage('home');
-    });
+  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage(getBackTarget(key)));
       bindIcsButtons(meetings);
       bindLightboxToPageImages();
       return;
@@ -1009,7 +1027,7 @@ async function renderPage(key) {
       `;
     }
 
-    document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+    document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage(getBackTarget(key)));
     document.querySelectorAll('[data-sub]').forEach((btn) => {
       btn.addEventListener('click', () => renderPage(btn.dataset.sub));
     });
