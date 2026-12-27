@@ -1,4 +1,4 @@
-const APP_VERSION = 'v2.0';
+const APP_VERSION = 'v2.2';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v2.0//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v2.2//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -547,9 +547,24 @@ function extractMemberEntries(entry) {
   const extraPages = (siteData && (siteData.memberPages || siteData.members || (siteData.pages && siteData.pages.memberPages))) || null;
   const allPages = (siteData && siteData.pages) || {};
 
+  // Indexeer ook sub_11..sub_23 en member_* op genormaliseerde titel
+  const pagesByTitle = {};
+  for (const [k, v] of Object.entries(allPages)) {
+    if (!v || typeof v !== 'object') continue;
+    const t = String(v.title || '').trim().toLowerCase();
+    if (t && (k.startsWith('sub_') || k.startsWith('member_') || k.startsWith('member-'))) {
+      pagesByTitle[t] = v;
+    }
+  }
+
   return list.map((m) => {
     const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const pageKeyCandidate = allPages['member-' + slug] || allPages['lid-' + slug] || allPages[slug];
+    const pageKeyCandidate =
+      allPages['member_' + slug] ||
+      allPages['member-' + slug] ||
+      allPages['lid-' + slug] ||
+      allPages[slug] ||
+      pagesByTitle[m.name.toLowerCase()];
     const extra = (extraPages && (extraPages[slug] || extraPages[m.name] || extraPages[m.name.toLowerCase()])) || pageKeyCandidate;
     let extraBlocks = [];
     let extraImages = [];
@@ -594,9 +609,17 @@ function renderPhotoMembersEntryContent(entry) {
 function renderMemberDetailPage(root, entry, memberIdx, updatedLabel) {
   const members = extractMemberEntries(entry);
   const m = members[memberIdx] || { name: 'Clublid', text: '', blocks: [], images: [], href: '' };
-  const paragraphs = m.blocks && m.blocks.length
+  const rawParagraphs = m.blocks && m.blocks.length
     ? m.blocks
     : (m.text ? [m.text] : []);
+  const paragraphs = rawParagraphs.filter((p) => {
+    const t = String(p || '').trim();
+    if (!t) return false;
+    if (/^klik op de foto voor groter beeld$/i.test(t)) return false;
+    if (/^openbare fotopagina van dit clublid/i.test(t)) return false;
+    if (t.toLowerCase() === m.name.toLowerCase()) return false;
+    return true;
+  });
 
   const textHtml = paragraphs.length
     ? paragraphs.map((p) => `<p class="text-block" style="margin:0 0 8px;">${escapeHtml(p)}</p>`).join('')
@@ -629,7 +652,7 @@ function renderMemberDetailPage(root, entry, memberIdx, updatedLabel) {
         </div>
         <h3 class="member-page-photos-title">Foto’s</h3>
         ${imgsHtml}
-        ${m.href ? `
+        ${(!paragraphs.length && !(m.images && m.images.length) && m.href) ? `
           <div style="margin-top:16px; border:1px solid #dce6ee; border-radius:10px; overflow:hidden; background:#fff;">
             <div style="padding:10px 14px; background:#f0f5f9; border-bottom:1px solid #dce6ee; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
               <strong style="font-size:13.5px; color:#123653;">Clubwebsite weergave (${escapeHtml(m.name)})</strong>
