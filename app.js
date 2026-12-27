@@ -1,6 +1,6 @@
-const APP_VERSION = 'v1.4';
-const LEDEN_STORAGE_KEY = 'fotoclub_leden_logged_in';
-const DEFAULT_CLUB_PASSWORDS = ['desprengen', 'sprengen2026', 'heerde'];
+const APP_VERSION = 'v1.5';
+// Vul hier de exacte Google Drive-link van Fotoclub De Sprengen in:
+const GOOGLE_DRIVE_URL = 'https://drive.google.com/drive/folders/HIER_JULLIE_MAP_ID';
 
 document.title = `Fotoclub De Sprengen ${APP_VERSION}`;
 const badgeEl = document.getElementById('app-version-badge');
@@ -246,7 +246,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.4//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.5//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -269,7 +269,7 @@ function downloadIcs(meeting) {
   URL.revokeObjectURL(url);
 }
 
-function renderMeetingCard(m) {
+function renderMeetingCard(m, showCountdown = true) {
   const badgeClass = m.type === 'mentoravond' ? 'meeting-type mentor' : 'meeting-type';
   const badgeLabel = m.type === 'mentoravond' ? 'Mentoravond' : 'Clubavond';
   return `
@@ -280,7 +280,7 @@ function renderMeetingCard(m) {
       </div>
       <div class="meeting-detail"><strong>${escapeHtml(m.title)}</strong> · ${escapeHtml(m.note)}</div>
       <div class="meeting-detail">📍 ${escapeHtml(m.location)} · 19:30–22:00 uur</div>
-      ${buildCountdownHtml(m)}
+      ${showCountdown ? buildCountdownHtml(m) : ''}
       <div class="meeting-actions">
         <button type="button" class="btn btn-outline" data-ics-date="${m.date}" data-ics-type="${m.type}">📅 Zet in agenda</button>
       </div>
@@ -328,74 +328,22 @@ function renderEntryContent(entry, key) {
 }
 
 function renderLedenPage(root) {
-  const isLoggedIn = localStorage.getItem(LEDEN_STORAGE_KEY) === 'true';
-
-  if (!isLoggedIn) {
-    root.innerHTML = `
-      <div class="card">
-        <div class="page-header">
-          <h2 style="margin:0;">🔒 Inloggen voor clubleden</h2>
-          <button class="btn" id="btn-back-home">← Terug</button>
-        </div>
-        <p class="text-block">Voer hieronder het gezamenlijke clubwachtwoord in.</p>
-        <form class="login-form" id="leden-login-form">
-          <input type="password" class="login-input" id="leden-password" placeholder="Clubwachtwoord" required />
-          <button type="submit" class="btn">Inloggen</button>
-        </form>
-        <div class="login-error" id="leden-login-error"></div>
-      </div>
-    `;
-
-    document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
-    document.getElementById('leden-login-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const val = (document.getElementById('leden-password')?.value || '').trim().toLowerCase();
-      if (DEFAULT_CLUB_PASSWORDS.includes(val)) {
-        localStorage.setItem(LEDEN_STORAGE_KEY, 'true');
-        renderLedenPage(root);
-      } else {
-        document.getElementById('leden-login-error').textContent = 'Onjuist wachtwoord. Probeer het opnieuw.';
-      }
-    });
-    return;
-  }
-
   root.innerHTML = `
     <div class="card">
       <div class="page-header">
-        <h2 style="margin:0;">🔓 Clubleden</h2>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-outline" id="btn-back-home">← Terug</button>
-          <button class="btn" id="btn-logout">Uitloggen</button>
-        </div>
+        <h2 style="margin:0;">🔒 Clubleden</h2>
+        <button class="btn" id="btn-back-home">← Terug</button>
       </div>
-
-      <div class="maandfoto-info-card">
-        <strong>Maandfoto</strong>
-        <p class="text-block">Je foto wordt automatisch verkleind naar 1500 pixels aan de langszijde en verkleind tot maximaal 1MB.</p>
-        <p class="text-block"><strong>Alle velden zijn verplicht *</strong></p>
+      <p class="text-block">Open de Google Drive van Fotoclub De Sprengen om de mappen met pdf’s te bekijken (inloggen gaat via Google Drive).</p>
+      <div class="meeting-actions" style="margin-top:14px;">
+        <a href="${escapeHtml(GOOGLE_DRIVE_URL)}" target="_blank" rel="noopener" class="btn">
+          📁 Open Google Drive (pdf’s)
+        </a>
       </div>
-
-      <div style="margin-top:12px;">
-        <button type="button" class="btn" id="btn-maandfoto-insturen">📷 Maandfoto insturen</button>
-      </div>
-
-      <h3 style="margin-top:24px;">📁 Clubleden</h3>
-      <div class="folder-list">
-        <div class="folder-item">📁 Clubavond</div>
-        <div class="folder-item">📁 Opdrachten maandfoto</div>
-      </div>
+      <p class="meta-note">Tip: pas <code>GOOGLE_DRIVE_URL</code> bovenaan in <code>app.js</code> aan als de link nog naar de placeholder wijst.</p>
     </div>
   `;
-
   document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
-  document.getElementById('btn-logout')?.addEventListener('click', () => {
-    localStorage.removeItem(LEDEN_STORAGE_KEY);
-    renderLedenPage(root);
-  });
-  document.getElementById('btn-maandfoto-insturen')?.addEventListener('click', () => {
-    alert(`Maandfoto insturen (${APP_VERSION}) — koppel hier eventueel je upload-formulier.`);
-  });
 }
 
 async function renderPage(key) {
@@ -426,7 +374,7 @@ async function renderPage(key) {
         <div class="card">
           <h2 style="margin-top:0;">📅 Eerstkomende 2 bijeenkomsten</h2>
           <div class="upcoming-stack">
-            ${upcoming.length ? upcoming.map(renderMeetingCard).join('') : '<p class="text-block">Geen komende bijeenkomsten gevonden.</p>'}
+            ${upcoming.length ? upcoming.map((m) => renderMeetingCard(m, true)).join('') : '<p class="text-block">Geen komende bijeenkomsten gevonden.</p>'}
           </div>
         </div>
         <div class="card">
@@ -451,7 +399,7 @@ async function renderPage(key) {
       const columnsHtml = years.map((y) => `
         <div class="year-column">
           <h3>${escapeHtml(y)}</h3>
-          ${byYear[y].map(renderMeetingCard).join('')}
+          ${byYear[y].map((m) => renderMeetingCard(m, false)).join('')}
         </div>
       `).join('');
 
@@ -461,7 +409,7 @@ async function renderPage(key) {
             <h2 style="margin:0;">${PAGE_LABELS.jaarprogramma}</h2>
             <button class="btn" id="btn-back-home">← Terug</button>
           </div>
-          <p class="text-block">Overzicht per jaar met agendaknop per bijeenkomst. Bij clubavonden op dinsdag zie je direct de aftelmelding voor de maandfoto-deadline (zaterdag ervoor om 23:59 uur).</p>
+          <p class="text-block">Overzicht per jaar met agendaknop per bijeenkomst.</p>
           <div class="program-grid">
             ${columnsHtml}
           </div>
