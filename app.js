@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.8';
+const APP_VERSION = 'v1.9';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.8//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.9//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -342,9 +342,6 @@ function renderLedenPage(root) {
       <p class="text-block">De aparte upload-URL (<code>UPLOAD_URL</code>) staat al goed ingesteld voor het maandfoto-formulier.</p>
     `
     : `
-      <div class="status-box warn">
-        Het ledenportaal (<code>Login.html</code> + <code>Code.gs</code>) draait via Google Apps Script met server-side wachtwoordcontrole, mappen/PDF-viewer en maandfoto-upload.
-      </div>
       <div class="portal-frame-wrap">
         <iframe
           src="${escapeHtml(PORTAL_EXEC_URL)}"
