@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27 20:38 UTC",
+  "updated": "2026-12-27 22:14 UTC",
   "pages": {
     "home": {
       "title": "WELKOM OP ONZE WEBSITE",
@@ -177,15 +177,15 @@
       "links": [
         {
           "id": "workshops",
-          "label": "#  Foto's uit workshops"
+          "label": "#  Foto's uit workshops"
         },
         {
           "id": "month",
-          "label": "#  Maandfoto's"
+          "label": "#  Maandfoto's"
         },
         {
           "id": "relay",
-          "label": "#  Estafettefoto's"
+          "label": "#  Estafettefoto's"
         },
         {
           "id": "photomembers",
