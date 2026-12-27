@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.18';
+const APP_VERSION = 'v1.19';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.18//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.19//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -437,6 +437,161 @@ function renderRelayEntryContent(entry) {
   }).join('');
 
   return `<div class="relay-sections">${seasonsHtml}</div>`;
+}
+
+
+function extractMemberEntries(entry) {
+  const knownNames = [
+    'Babs Boelens',
+    'Ben van Damme',
+    'Martin Dijkslag',
+    'Dick de Groot',
+    'Herman Hollak',
+    'Maria Jutten',
+    'Henk Leurink',
+    'Martin Mornout',
+    'Gerda Rorije',
+    'Jannes Rosman',
+    'Ed Schipper',
+    'Gerhard Tibben',
+    'Miranda van Triest',
+  ];
+
+  const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+  const links = Array.isArray(entry.links) ? entry.links : [];
+  const groups = Array.isArray(entry.groups) ? entry.groups : [];
+
+  const found = [];
+  const addMember = (name, href, images) => {
+    const clean = String(name || '').trim();
+    if (!clean || /^fotopagina'?s van leden$/i.test(clean)) return;
+    const existing = found.find((m) => m.name.toLowerCase() === clean.toLowerCase());
+    if (existing) {
+      if (!existing.href && href) existing.href = href;
+      if (Array.isArray(images) && images.length) {
+        existing.images = Array.from(new Set([...existing.images, ...images]));
+      }
+      return;
+    }
+    found.push({
+      name: clean,
+      href: href && href !== 'undefined' ? href : '',
+      images: Array.isArray(images) ? images.slice() : [],
+    });
+  };
+
+  // Eerst uit groups halen indien aanwezig
+  for (const g of groups) {
+    const gName = g && (g.title || g.name);
+    const gImgs = Array.isArray(g.images) ? g.images.map(extractImgSrc).filter(Boolean) : [];
+    const gHref = g && g.href && g.href !== 'undefined' ? g.href : '';
+    if (gName) addMember(gName, gHref, gImgs);
+  }
+
+  // Daarna uit blocks halen en samengeplakte regels splitsen op bekende namen
+  for (const raw of blocks) {
+    const line = String(raw || '').trim();
+    if (!line || /^fotopagina'?s van leden$/i.test(line)) continue;
+
+    let remaining = line;
+    const matchedInLine = [];
+    for (const name of knownNames) {
+      const re = new RegExp('\\b' + name.replace(/\s+/g, '\\s+') + '\\b', 'i');
+      if (re.test(remaining)) {
+        matchedInLine.push(name);
+        remaining = remaining.replace(re, ' ').trim();
+      }
+    }
+    if (matchedInLine.length) {
+      for (const name of matchedInLine) addMember(name, '', []);
+    } else {
+      addMember(line, '', []);
+    }
+  }
+
+  // Koppel geldige links (zonder 'undefined') aan leden indien aanwezig
+  links.forEach((l, idx) => {
+    const href = l && l.href && String(l.href) !== 'undefined' ? String(l.href) : '';
+    const text = l && l.text && String(l.text) !== 'undefined' ? String(l.text).trim() : '';
+    if (!href) return;
+    const byText = text ? found.find((m) => m.name.toLowerCase().includes(text.toLowerCase())) : null;
+    if (byText) {
+      byText.href = href;
+    } else if (found[idx] && !found[idx].href) {
+      found[idx].href = href;
+    }
+  });
+
+  return found.length ? found : knownNames.map((name) => ({ name, href: '', images: [] }));
+}
+
+function renderPhotoMembersEntryContent(entry) {
+  const members = extractMemberEntries(entry);
+  const buttonsHtml = members.map((m, idx) => `
+    <button type="button" class="member-btn" data-member-idx="${idx}">
+      <span>${escapeHtml(m.name)}</span>
+      <span class="member-btn-arrow">→</span>
+    </button>
+  `).join('');
+
+  return `
+    <div class="members-panel">
+      <p class="members-intro">Kies een clublid om de persoonlijke fotopagina te bekijken.</p>
+      <div class="members-grid" id="members-grid">
+        ${buttonsHtml}
+      </div>
+      <div id="member-detail-slot"></div>
+    </div>
+  `;
+}
+
+function bindPhotoMembersEvents(entry) {
+  const members = extractMemberEntries(entry);
+  const slot = document.getElementById('member-detail-slot');
+  const grid = document.getElementById('members-grid');
+  if (!slot || !grid) return;
+
+  const renderMemberDetail = (idx) => {
+    const m = members[idx];
+    if (!m) return;
+    grid.querySelectorAll('.member-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.memberIdx) === idx);
+    });
+
+    const imgsHtml = m.images.length
+      ? `<div class="member-img-grid">${m.images.map((src) => `
+          <figure class="member-img-card">
+            <img src="${escapeHtml(src)}" alt="${escapeHtml(m.name)}" loading="lazy" />
+          </figure>
+        `).join('')}</div>`
+      : `<p class="text-block" style="margin:0; color:#52687a;">Voor <strong>${escapeHtml(m.name)}</strong> zijn nog geen losse foto’s gekoppeld in <code>site-content.json</code>.</p>`;
+
+    const extBtn = m.href
+      ? `<a href="${escapeHtml(m.href)}" target="_blank" rel="noopener" class="btn btn-outline">↗ Open fotopagina</a>`
+      : '';
+
+    slot.innerHTML = `
+      <div class="member-detail-card">
+        <div class="member-detail-header">
+          <h3>📷 ${escapeHtml(m.name)}</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${extBtn}
+            <button type="button" class="btn" id="btn-close-member">Sluiten</button>
+          </div>
+        </div>
+        ${imgsHtml}
+      </div>
+    `;
+    document.getElementById('btn-close-member')?.addEventListener('click', () => {
+      slot.innerHTML = '';
+      grid.querySelectorAll('.member-btn').forEach((btn) => btn.classList.remove('active'));
+    });
+    bindLightboxToPageImages();
+  };
+
+  grid.querySelectorAll('.member-btn').forEach((btn) => {
+    btn.addEventListener('click', () => renderMemberDetail(Number(btn.dataset.memberIdx)));
+  });
 }
 
 function renderEntryContent(entry, key) {
@@ -830,7 +985,7 @@ async function renderPage(key) {
             <button class="btn" id="btn-back-home">← Terug</button>
           </div>
           ${subNavHtml}
-          ${key === 'month' ? renderMonthEntryContent(entry) : (key === 'relay' ? renderRelayEntryContent(entry) : renderEntryContent(entry, key))}
+          ${key === 'month' ? renderMonthEntryContent(entry) : (key === 'relay' ? renderRelayEntryContent(entry) : (key === 'photomembers' ? renderPhotoMembersEntryContent(entry) : renderEntryContent(entry, key)))}
           <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
         </div>
       `;
@@ -840,6 +995,7 @@ async function renderPage(key) {
     document.querySelectorAll('[data-sub]').forEach((btn) => {
       btn.addEventListener('click', () => renderPage(btn.dataset.sub));
     });
+    if (key === 'photomembers' && entry) { bindPhotoMembersEvents(entry); }
     bindLightboxToPageImages();
   } catch (err) {
     root.innerHTML = `
@@ -1128,6 +1284,121 @@ renderPage('home');
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+`;
+  document.head.appendChild(s);
+})();
+
+
+/* MEMBERS_GALLERY_STYLES */
+(function(){
+  const s = document.createElement('style');
+  s.textContent = `
+.members-panel {
+  margin-top: 12px;
+  border: 1px solid #d7e3ec;
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: #f8fbfd;
+}
+.members-intro {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  color: #3c5568;
+}
+.members-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 820px) {
+  .members-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .members-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.member-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 15px;
+  border-radius: 10px;
+  border: 1px solid #c6d8e6;
+  background: #fff;
+  color: #123653;
+  font-weight: 600;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  box-sizing: border-box;
+}
+.member-btn:hover {
+  background: #eef5fa;
+  border-color: #18577e;
+  transform: translateY(-1px);
+}
+.member-btn.active {
+  background: #18577e;
+  border-color: #18577e;
+  color: #fff;
+}
+.member-btn-arrow {
+  opacity: 0.7;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.member-detail-card {
+  margin-top: 16px;
+  border: 1px solid #d7e3ec;
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: #fff;
+}
+.member-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #dce6ee;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+.member-detail-header h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #123653;
+}
+.member-img-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .member-img-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+.member-img-card {
+  margin: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #dce6ee;
+  background: #f8fbfd;
+}
+.member-img-card img {
+  display: block;
+  width: 100%;
+  height: 165px;
+  object-fit: cover;
 }
 `;
   document.head.appendChild(s);
