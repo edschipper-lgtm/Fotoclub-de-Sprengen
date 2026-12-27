@@ -1,4 +1,6 @@
-const APP_VERSION = 'v1.3';
+const APP_VERSION = 'v1.4';
+const LEDEN_STORAGE_KEY = 'fotoclub_leden_logged_in';
+const DEFAULT_CLUB_PASSWORDS = ['desprengen', 'sprengen2026', 'heerde'];
 
 document.title = `Fotoclub De Sprengen ${APP_VERSION}`;
 const badgeEl = document.getElementById('app-version-badge');
@@ -53,6 +55,60 @@ const DEFAULT_MEETINGS = [
 ];
 
 let siteData = null;
+
+// --- Lightbox ---
+let lightboxImages = [];
+let lightboxIndex = 0;
+const lightboxEl = document.getElementById('lightbox');
+const lightboxImgEl = document.getElementById('lightbox-img');
+const lightboxCounterEl = document.getElementById('lightbox-counter');
+
+function openLightbox(images, index) {
+  if (!images.length) return;
+  lightboxImages = images;
+  lightboxIndex = (index + images.length) % images.length;
+  updateLightboxView();
+  lightboxEl.classList.add('open');
+}
+
+function updateLightboxView() {
+  const item = lightboxImages[lightboxIndex];
+  lightboxImgEl.src = item.src;
+  lightboxImgEl.alt = item.alt || '';
+  lightboxCounterEl.textContent = `${lightboxIndex + 1} / ${lightboxImages.length}`;
+}
+
+function closeLightbox() {
+  lightboxEl.classList.remove('open');
+}
+
+function stepLightbox(delta) {
+  if (!lightboxImages.length) return;
+  lightboxIndex = (lightboxIndex + delta + lightboxImages.length) % lightboxImages.length;
+  updateLightboxView();
+}
+
+document.getElementById('lightbox-prev')?.addEventListener('click', () => stepLightbox(-1));
+document.getElementById('lightbox-next')?.addEventListener('click', () => stepLightbox(1));
+document.getElementById('lightbox-close')?.addEventListener('click', closeLightbox);
+lightboxEl?.addEventListener('click', (e) => {
+  if (e.target === lightboxEl) closeLightbox();
+});
+document.addEventListener('keydown', (e) => {
+  if (!lightboxEl.classList.contains('open')) return;
+  if (e.key === 'Escape') closeLightbox();
+  if (e.key === 'ArrowLeft') stepLightbox(-1);
+  if (e.key === 'ArrowRight') stepLightbox(1);
+});
+
+function bindLightboxToPageImages() {
+  const imgs = Array.from(document.querySelectorAll('#app-root img'));
+  const items = imgs.map((img) => ({ src: img.src, alt: img.alt || '' }));
+  imgs.forEach((img, idx) => {
+    img.style.cursor = 'zoom-in';
+    img.addEventListener('click', () => openLightbox(items, idx));
+  });
+}
 
 async function loadSiteContent() {
   if (siteData) return siteData;
@@ -190,7 +246,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.3//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.4//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -271,6 +327,77 @@ function renderEntryContent(entry, key) {
   return `${blocksHtml}${linksHtml}${mediaHtml || (!blocksHtml ? '<p class="text-block">Geen inhoud beschikbaar.</p>' : '')}`;
 }
 
+function renderLedenPage(root) {
+  const isLoggedIn = localStorage.getItem(LEDEN_STORAGE_KEY) === 'true';
+
+  if (!isLoggedIn) {
+    root.innerHTML = `
+      <div class="card">
+        <div class="page-header">
+          <h2 style="margin:0;">🔒 Inloggen voor clubleden</h2>
+          <button class="btn" id="btn-back-home">← Terug</button>
+        </div>
+        <p class="text-block">Voer hieronder het gezamenlijke clubwachtwoord in.</p>
+        <form class="login-form" id="leden-login-form">
+          <input type="password" class="login-input" id="leden-password" placeholder="Clubwachtwoord" required />
+          <button type="submit" class="btn">Inloggen</button>
+        </form>
+        <div class="login-error" id="leden-login-error"></div>
+      </div>
+    `;
+
+    document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+    document.getElementById('leden-login-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = (document.getElementById('leden-password')?.value || '').trim().toLowerCase();
+      if (DEFAULT_CLUB_PASSWORDS.includes(val)) {
+        localStorage.setItem(LEDEN_STORAGE_KEY, 'true');
+        renderLedenPage(root);
+      } else {
+        document.getElementById('leden-login-error').textContent = 'Onjuist wachtwoord. Probeer het opnieuw.';
+      }
+    });
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="card">
+      <div class="page-header">
+        <h2 style="margin:0;">🔓 Clubleden</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline" id="btn-back-home">← Terug</button>
+          <button class="btn" id="btn-logout">Uitloggen</button>
+        </div>
+      </div>
+
+      <div class="maandfoto-info-card">
+        <strong>Maandfoto</strong>
+        <p class="text-block">Je foto wordt automatisch verkleind naar 1500 pixels aan de langszijde en verkleind tot maximaal 1MB.</p>
+        <p class="text-block"><strong>Alle velden zijn verplicht *</strong></p>
+      </div>
+
+      <div style="margin-top:12px;">
+        <button type="button" class="btn" id="btn-maandfoto-insturen">📷 Maandfoto insturen</button>
+      </div>
+
+      <h3 style="margin-top:24px;">📁 Clubleden</h3>
+      <div class="folder-list">
+        <div class="folder-item">📁 Clubavond</div>
+        <div class="folder-item">📁 Opdrachten maandfoto</div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+  document.getElementById('btn-logout')?.addEventListener('click', () => {
+    localStorage.removeItem(LEDEN_STORAGE_KEY);
+    renderLedenPage(root);
+  });
+  document.getElementById('btn-maandfoto-insturen')?.addEventListener('click', () => {
+    alert(`Maandfoto insturen (${APP_VERSION}) — koppel hier eventueel je upload-formulier.`);
+  });
+}
+
 async function renderPage(key) {
   const root = document.getElementById('app-root');
   document.querySelectorAll('#main-nav .nav-btn').forEach((btn) => {
@@ -279,16 +406,7 @@ async function renderPage(key) {
   });
 
   if (key === 'leden') {
-    root.innerHTML = `
-      <div class="card">
-        <div class="page-header">
-          <h2 style="margin:0;">${PAGE_LABELS.leden}</h2>
-          <button class="btn" id="btn-back-home">← Terug</button>
-        </div>
-        <p class="text-block">Voer het clubwachtwoord in of gebruik je bestaande Leden-module uit de vorige versie.</p>
-      </div>
-    `;
-    document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+    renderLedenPage(root);
     return;
   }
 
@@ -307,7 +425,7 @@ async function renderPage(key) {
       root.innerHTML = `
         <div class="card">
           <h2 style="margin-top:0;">📅 Eerstkomende 2 bijeenkomsten</h2>
-          <div class="upcoming-grid">
+          <div class="upcoming-stack">
             ${upcoming.length ? upcoming.map(renderMeetingCard).join('') : '<p class="text-block">Geen komende bijeenkomsten gevonden.</p>'}
           </div>
         </div>
@@ -318,6 +436,7 @@ async function renderPage(key) {
         </div>
       `;
       bindIcsButtons(meetings);
+      bindLightboxToPageImages();
       return;
     }
 
@@ -351,6 +470,7 @@ async function renderPage(key) {
       `;
       document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
       bindIcsButtons(meetings);
+      bindLightboxToPageImages();
       return;
     }
 
@@ -397,6 +517,7 @@ async function renderPage(key) {
     document.querySelectorAll('[data-sub]').forEach((btn) => {
       btn.addEventListener('click', () => renderPage(btn.dataset.sub));
     });
+    bindLightboxToPageImages();
   } catch (err) {
     root.innerHTML = `
       <div class="card">

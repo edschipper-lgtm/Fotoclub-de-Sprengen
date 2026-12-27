@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fotoclub De Sprengen v1.3</title>
+  <title>Fotoclub De Sprengen v1.4</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="logo.jpg" />
   <style>
@@ -171,6 +171,12 @@
       object-fit: cover;
       border-radius: 10px;
       border: 1px solid var(--border);
+      cursor: zoom-in;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .img-grid img:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(16, 36, 47, 0.12);
     }
     .group-title {
       margin: 18px 0 6px;
@@ -265,22 +271,112 @@
       line-height: 1.4;
       font-weight: 600;
     }
-    .upcoming-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
+    /* Eerstkomende 2 bijeenkomsten op Home netjes onder elkaar */
+    .upcoming-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
       margin-top: 10px;
     }
-    @media (max-width: 720px) {
-      .upcoming-grid {
-        grid-template-columns: 1fr;
-      }
+    .upcoming-stack .meeting-card {
+      margin-bottom: 0;
     }
     .meeting-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       margin-top: 4px;
+    }
+    /* Lightbox pop-up */
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 20, 28, 0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+    .lightbox-backdrop.open {
+      display: flex;
+    }
+    .lightbox-dialog {
+      position: relative;
+      max-width: 96vw;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .lightbox-img {
+      max-width: 92vw;
+      max-height: 76vh;
+      border-radius: 10px;
+      box-shadow: 0 10px 32px rgba(0,0,0,0.45);
+      background: #0d161d;
+      object-fit: contain;
+    }
+    .lightbox-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .lightbox-counter {
+      color: #fff;
+      font-size: 13px;
+      opacity: 0.9;
+    }
+    .lightbox-close {
+      background: #fff;
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    /* Leden / Login */
+    .login-form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .login-input {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      min-width: 240px;
+    }
+    .login-error {
+      color: #b42318;
+      font-size: 13px;
+      margin-top: 8px;
+      font-weight: 600;
+    }
+    .maandfoto-info-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-top: 12px;
+    }
+    .folder-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .folder-item {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-weight: 600;
     }
   </style>
 </head>
@@ -293,7 +389,7 @@
     <div>
       <div class="site-title-row">
         <h1 class="site-title">Fotoclub De Sprengen</h1>
-        <span class="version-badge" id="app-version-badge">v1.3</span>
+        <span class="version-badge" id="app-version-badge">v1.4</span>
       </div>
       <p class="site-subtitle">Samen beter fotograferen · Heerde</p>
     </div>
@@ -314,6 +410,19 @@
   <main class="container">
     <section id="app-root"></section>
   </main>
+
+  <!-- Lightbox pop-up voor elke foto -->
+  <div class="lightbox-backdrop" id="lightbox" role="dialog" aria-modal="true" aria-label="Fotovergroting">
+    <div class="lightbox-dialog">
+      <img src="" alt="" class="lightbox-img" id="lightbox-img" />
+      <div class="lightbox-controls">
+        <button type="button" class="btn" id="lightbox-prev">← Vorige</button>
+        <span class="lightbox-counter" id="lightbox-counter">1 / 1</span>
+        <button type="button" class="btn" id="lightbox-next">Volgende →</button>
+        <button type="button" class="lightbox-close" id="lightbox-close">✕ Sluiten</button>
+      </div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
