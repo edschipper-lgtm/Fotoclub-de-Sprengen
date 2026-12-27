@@ -379,7 +379,7 @@ function renderContactPage(root, updatedLabel) {
       <div class="contact-grid">
         <section class="contact-section" aria-label="Bestuur">
           <h3>Bestuur Fotoclub De Sprengen</h3>
-          <ul class="contact-list">
+          <ul class="contact-list contact-body">
             <li><strong>Voorzitter:</strong> Wim Holtrop</li>
             <li><strong>Secretaris:</strong> Martin Mornout</li>
             <li><strong>2e Secretaris:</strong> Ed Schipper</li>
@@ -390,33 +390,32 @@ function renderContactPage(root, updatedLabel) {
           </ul>
         </section>
 
-        <section class="contact-section" aria-label="Bezoekadres">
-          <h3>Bezoekadres</h3>
-          <p class="text-block" style="margin:0 0 8px;">
-            <strong>Dorpshuis De Heerd</strong><br />
-            Griftstraat 8 in Heerde
-          </p>
-          <p class="text-block" style="margin:0; font-size:14px; color:#3c5568;">
-            De ledenavonden zijn de 3e dinsdag van de maand en beginnen om 19.30 uur.
-          </p>
-        </section>
-
         <section class="contact-section" aria-label="Correspondentie">
           <h3>Correspondentie</h3>
-          <p class="text-block" style="margin:0 0 10px;">
+          <p class="text-block contact-body" style="margin:0;">
             <strong>Secretariaat</strong><br />
             p/a M. Mornout<br />
             Prof. Jonkerlaan 2<br />
             8181 GJ Heerde
           </p>
-          <a class="contact-email-btn" href="mailto:fotoclubdesprengen@gmail.com">
-            ✉ E-mail: fotoclubdesprengen@gmail.com
-          </a>
+        </section>
+
+        <section class="contact-section" aria-label="Bezoekadres">
+          <h3>Bezoekadres</h3>
+          <div class="contact-body">
+            <p class="text-block" style="margin:0 0 8px;">
+              <strong>Dorpshuis De Heerd</strong><br />
+              Griftstraat 8 in Heerde
+            </p>
+            <p class="text-block" style="margin:0; font-size:14px; color:#3c5568;">
+              De ledenavonden zijn de 3e dinsdag van de maand en beginnen om 19.30 uur.
+            </p>
+          </div>
         </section>
 
         <section class="contact-section" aria-label="Stuur ons een bericht">
           <h3>Stuur ons een bericht</h3>
-          <p class="text-block" style="margin:0 0 10px;">
+          <p class="text-block contact-body" style="margin:0;">
             Heeft u een vraag of wilt u ons iets melden? Stuur ons een bericht en we laten zo snel mogelijk iets horen.
           </p>
           <a class="contact-email-btn" href="mailto:fotoclubdesprengen@gmail.com?subject=Bericht%20via%20Fotoclub%20De%20Sprengen%20app">
@@ -577,24 +576,34 @@ renderPage('home');
   s.textContent = `
 .contact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-top: 8px;
+  align-items: stretch;
+}
+@media (max-width: 720px) {
+  .contact-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .contact-section {
   border: 1px solid #d7e3ec;
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: 16px 18px;
   background: #f8fbfd;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
 }
 .contact-section h3 {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   font-size: 14px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #123653;
   border-bottom: 1px solid #dce6ee;
-  padding-bottom: 6px;
+  padding-bottom: 8px;
 }
 .contact-list {
   list-style: none;
@@ -602,20 +611,28 @@ renderPage('home');
   padding: 0;
 }
 .contact-list li {
-  padding: 4px 0;
+  padding: 5px 0;
   font-size: 14.5px;
+}
+.contact-body {
+  margin: 0;
+  flex: 1;
 }
 .contact-email-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 14px;
   padding: 10px 16px;
   border-radius: 8px;
   background: #18577e;
   color: #fff;
   font-weight: 600;
   text-decoration: none;
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .contact-email-btn:hover {
   background: #12415f;
