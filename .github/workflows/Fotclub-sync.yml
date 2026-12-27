@@ -1,0 +1,42 @@
+name: Fotoclub De Sprengen synchroniseren
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fotoclub-sync
+  cancel-in-progress: false
+
+jobs:
+  synchroniseren:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bestanden ophalen
+        uses: actions/checkout@v4
+      - name: Python installeren
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pakketten installeren
+        run: python -m pip install requests beautifulsoup4
+      - name: Synchroniseren
+        run: |
+          python sync_website.py
+          python sync_members.py
+      - name: Bijgewerkte site-content.json opslaan
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase --autostash
+          git add site-content.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Synchroniseer fotoclubgegevens"
+            git push
+          else
+            echo "Geen wijzigingen"
+          fi
