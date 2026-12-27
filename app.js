@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.15';
+const APP_VERSION = 'v1.16';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.15//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.16//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -302,7 +302,11 @@ function bindIcsButtons(meetings) {
 }
 
 function renderEntryContent(entry, key) {
-  const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+  const rawBlocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+  const memberLineRe = /persoonlijke pagina'?s van een aantal van onze leden/i;
+  const blocks = key === 'fotos'
+    ? rawBlocks.filter((b) => !memberLineRe.test(String(b)))
+    : rawBlocks;
   const images = Array.isArray(entry.images) ? entry.images : [];
   const links = Array.isArray(entry.links) ? entry.links : [];
   const groups = Array.isArray(entry.groups) ? entry.groups : [];
@@ -311,9 +315,9 @@ function renderEntryContent(entry, key) {
     ? blocks.map((b) => `<p class="text-block">${escapeHtml(b)}</p>`).join('')
     : '';
 
-  const linksHtml = links.length
-    ? `<ul class="link-list">${links.map((l) => `<li><a href="${escapeHtml(l.href || '#')}" target="_blank" rel="noopener">${escapeHtml(l.text || l.href)}</a></li>`).join('')}</ul>`
-    : '';
+  const linksHtml = (key === 'fotos' || !links.length)
+    ? ''
+    : `<ul class="link-list">${links.map((l) => `<li><a href="${escapeHtml(l.href || '#')}" target="_blank" rel="noopener">${escapeHtml(l.text || l.href)}</a></li>`).join('')}</ul>`;
 
   let mediaHtml = '';
   if (groups.length) {
@@ -513,12 +517,16 @@ async function renderPage(key) {
     const entry = getPageEntry(pages, key);
     let subNavHtml = '';
     if (key === 'fotos' || ['month', 'relay', 'photomembers'].includes(key)) {
+      const memberHint = (entry && Array.isArray(entry.blocks))
+        ? entry.blocks.find((b) => /persoonlijke pagina'?s van een aantal van onze leden/i.test(String(b)))
+        : '';
+      const memberTitleAttr = memberHint ? ` title="${escapeHtml(memberHint)}"` : '';
       subNavHtml = `
         <div class="sub-nav">
           <button class="btn" data-sub="month">Maandfoto’s</button>
           <button class="btn" data-sub="workshopfoto">Foto’s uit workshops</button>
           <button class="btn" data-sub="relay">Estafettefoto’s</button>
-          <button class="btn" data-sub="photomembers">Fotopagina’s van leden</button>
+          <button class="btn" data-sub="photomembers"${memberTitleAttr}>Fotopagina’s van leden</button>
         </div>
       `;
     }
@@ -636,6 +644,49 @@ renderPage('home');
 }
 .contact-email-btn:hover {
   background: #12415f;
+}
+`;
+  document.head.appendChild(s);
+})();
+
+
+/* LIGHTBOX_STYLES */
+(function(){
+  const s = document.createElement('style');
+  s.textContent = `
+#lightbox {
+  padding: 12px;
+  box-sizing: border-box;
+}
+#lightbox .lightbox-inner,
+#lightbox > div {
+  width: 100%;
+  max-width: 1280px;
+  max-height: 94dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+}
+#lightbox-img {
+  width: auto;
+  height: auto;
+  max-width: min(96vw, 1240px);
+  max-height: calc(92dvh - 76px);
+  object-fit: contain;
+  border-radius: 10px;
+}
+@media (max-width: 640px) {
+  #lightbox {
+    padding: 8px;
+  }
+  #lightbox-img {
+    max-width: 96vw;
+    max-height: calc(88dvh - 96px);
+    border-radius: 8px;
+  }
 }
 `;
   document.head.appendChild(s);
