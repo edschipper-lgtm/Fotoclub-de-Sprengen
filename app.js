@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.19';
+const APP_VERSION = 'v1.20';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.19//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.20//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -473,10 +473,14 @@ function extractMemberEntries(entry) {
       }
       return;
     }
+    const gText = g && (g.text || g.bio || g.description) ? String(g.text || g.bio || g.description).trim() : '';
+    const gBlocks = g && Array.isArray(g.blocks) ? g.blocks.map((b) => String(b).trim()).filter(Boolean) : [];
     found.push({
       name: clean,
       href: href && href !== 'undefined' ? href : '',
       images: Array.isArray(images) ? images.slice() : [],
+      text: gText,
+      blocks: gBlocks,
     });
   };
 
@@ -545,52 +549,63 @@ function renderPhotoMembersEntryContent(entry) {
   `;
 }
 
-function bindPhotoMembersEvents(entry) {
+function renderMemberDetailPage(root, entry, memberIdx, updatedLabel) {
   const members = extractMemberEntries(entry);
-  const slot = document.getElementById('member-detail-slot');
-  const grid = document.getElementById('members-grid');
-  if (!slot || !grid) return;
+  const m = members[memberIdx] || { name: 'Clublid', text: '', blocks: [], images: [], href: '' };
+  const paragraphs = m.blocks && m.blocks.length
+    ? m.blocks
+    : (m.text ? [m.text] : []);
 
-  const renderMemberDetail = (idx) => {
-    const m = members[idx];
-    if (!m) return;
-    grid.querySelectorAll('.member-btn').forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.memberIdx) === idx);
-    });
+  const textHtml = paragraphs.length
+    ? paragraphs.map((p) => `<p class="text-block" style="margin:0 0 8px;">${escapeHtml(p)}</p>`).join('')
+    : `<p class="text-block" style="margin:0; color:#52687a;">Nog geen tekst beschikbaar voor ${escapeHtml(m.name)}.</p>`;
 
-    const imgsHtml = m.images.length
-      ? `<div class="member-img-grid">${m.images.map((src) => `
-          <figure class="member-img-card">
-            <img src="${escapeHtml(src)}" alt="${escapeHtml(m.name)}" loading="lazy" />
-          </figure>
-        `).join('')}</div>`
-      : `<p class="text-block" style="margin:0; color:#52687a;">Voor <strong>${escapeHtml(m.name)}</strong> zijn nog geen losse foto’s gekoppeld in <code>site-content.json</code>.</p>`;
+  const imgsHtml = m.images && m.images.length
+    ? `<div class="member-img-grid">${m.images.map((src, idx) => `
+        <figure class="member-img-card">
+          <img src="${escapeHtml(src)}" alt="${escapeHtml(m.name)} foto ${idx + 1}" loading="lazy" />
+        </figure>
+      `).join('')}</div>`
+    : `<p class="text-block" style="margin:0; color:#52687a;">Nog geen foto’s gekoppeld voor ${escapeHtml(m.name)}.</p>`;
 
-    const extBtn = m.href
-      ? `<a href="${escapeHtml(m.href)}" target="_blank" rel="noopener" class="btn btn-outline">↗ Open fotopagina</a>`
-      : '';
+  const extBtn = m.href
+    ? `<a href="${escapeHtml(m.href)}" target="_blank" rel="noopener" class="btn btn-outline">↗ Open fotopagina</a>`
+    : '';
 
-    slot.innerHTML = `
-      <div class="member-detail-card">
-        <div class="member-detail-header">
-          <h3>📷 ${escapeHtml(m.name)}</h3>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            ${extBtn}
-            <button type="button" class="btn" id="btn-close-member">Sluiten</button>
-          </div>
+  root.innerHTML = `
+    <div class="card">
+      <div class="page-header">
+        <h2 style="margin:0;">📷 ${escapeHtml(m.name)}</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${extBtn}
+          <button type="button" class="btn" id="btn-back-members">← Terug naar leden</button>
         </div>
+      </div>
+      <div class="member-page-card">
+        <div class="member-page-text">
+          ${textHtml}
+        </div>
+        <h3 class="member-page-photos-title">Foto’s</h3>
         ${imgsHtml}
       </div>
-    `;
-    document.getElementById('btn-close-member')?.addEventListener('click', () => {
-      slot.innerHTML = '';
-      grid.querySelectorAll('.member-btn').forEach((btn) => btn.classList.remove('active'));
-    });
-    bindLightboxToPageImages();
-  };
+      <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(updatedLabel || 'onbekend')}</p>
+    </div>
+  `;
+
+  document.getElementById('btn-back-members')?.addEventListener('click', () => renderPage('photomembers'));
+  bindLightboxToPageImages();
+}
+
+function bindPhotoMembersEvents(entry, updatedLabel) {
+  const grid = document.getElementById('members-grid');
+  const root = document.getElementById('app-root');
+  if (!grid || !root) return;
 
   grid.querySelectorAll('.member-btn').forEach((btn) => {
-    btn.addEventListener('click', () => renderMemberDetail(Number(btn.dataset.memberIdx)));
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.memberIdx);
+      renderMemberDetailPage(root, entry, idx, updatedLabel);
+    });
   });
 }
 
@@ -942,7 +957,10 @@ async function renderPage(key) {
           <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
         </div>
       `;
-      document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+      document.getElementById('btn-back-home')?.addEventListener('click', () => {
+      if (key === 'workshopfoto') renderPage('fotos');
+      else renderPage('home');
+    });
       bindIcsButtons(meetings);
       bindLightboxToPageImages();
       return;
@@ -995,7 +1013,7 @@ async function renderPage(key) {
     document.querySelectorAll('[data-sub]').forEach((btn) => {
       btn.addEventListener('click', () => renderPage(btn.dataset.sub));
     });
-    if (key === 'photomembers' && entry) { bindPhotoMembersEvents(entry); }
+    if (key === 'photomembers' && entry) { bindPhotoMembersEvents(entry, data.updated); }
     bindLightboxToPageImages();
   } catch (err) {
     root.innerHTML = `
@@ -1329,9 +1347,9 @@ renderPage('home');
   width: 100%;
   padding: 13px 15px;
   border-radius: 10px;
-  border: 1px solid #c6d8e6;
-  background: #fff;
-  color: #123653;
+  border: 1px solid #18577e;
+  background: #18577e;
+  color: #fff;
   font-weight: 600;
   font-size: 14.5px;
   text-align: left;
@@ -1340,14 +1358,33 @@ renderPage('home');
   box-sizing: border-box;
 }
 .member-btn:hover {
-  background: #eef5fa;
-  border-color: #18577e;
+  background: #12415f;
+  border-color: #12415f;
   transform: translateY(-1px);
 }
 .member-btn.active {
-  background: #18577e;
-  border-color: #18577e;
+  background: #0d2f46;
+  border-color: #0d2f46;
   color: #fff;
+}
+.member-page-card {
+  margin-top: 10px;
+  border: 1px solid #d7e3ec;
+  border-radius: 12px;
+  padding: 18px 20px;
+  background: #f8fbfd;
+}
+.member-page-text {
+  background: #fff;
+  border: 1px solid #dce6ee;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.member-page-photos-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: #123653;
 }
 .member-btn-arrow {
   opacity: 0.7;
