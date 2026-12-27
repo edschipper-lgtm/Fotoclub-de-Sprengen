@@ -27,15 +27,6 @@
     #status { min-height: 22px; }
     #folders button, #files button { display: block; width: 100%; text-align: left; }
     #portal { display: none; }
-    .upload-intro {
-      margin: 0 0 10px;
-      padding: 10px 12px;
-      background: #f0f5f9;
-      border: 1px solid #d0dde7;
-      border-radius: 8px;
-      font-size: 14px;
-      line-height: 1.45;
-    }
     .req { color: #d92d20; font-weight: 700; }
     .upload-cta-row {
       margin: 0 0 8px;
@@ -78,7 +69,7 @@
     #uploadFrame {
       border: 0;
       width: 100%;
-      height: 600px;
+      height: 620px;
       display: block;
       background: #fff;
     }
@@ -108,35 +99,6 @@
     .viewer { flex: 1; overflow: auto; background: #d9e3eb; text-align: center; padding: 14px; }
     .viewer canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 8px #0003; max-width: none; }
     .viewer-status { padding: 7px 12px; color: #173650; background: #f0f5f9; }
-    .upload-card {
-      margin-top: 10px;
-      padding: 16px 18px;
-      border: 1px solid #d0dde7;
-      border-radius: 12px;
-      background: #f8fbfd;
-    }
-    .upload-card h3 { margin: 0 0 6px; font-size: 19px; }
-    .upload-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px 14px;
-      margin-top: 10px;
-    }
-    @media (max-width: 640px) { .upload-grid { grid-template-columns: 1fr; } }
-    .upload-field label { display: block; margin: 0 0 4px; font-weight: 600; font-size: 13px; }
-    .upload-field input[type=text],
-    .upload-field input[type=number],
-    .upload-field input[type=file] {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid #aabac6;
-      border-radius: 8px;
-      background: #fff;
-      font: inherit;
-    }
-    .upload-note { margin: 10px 0 12px; font-size: 12.5px; color: #476072; }
-    .upload-status { margin-top: 10px; font-size: 13.5px; font-weight: 600; }
-
     .toolbar .count { min-width: 75px; text-align: center; }
   </style>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -176,45 +138,7 @@
           <button type="button" id="uploadReset">↻ Reset formulier</button>
           <button type="button" id="uploadBackToFolders">← Terug naar mappen</button>
         </div>
-        <div class="upload-card">
-          <p class="upload-intro">
-            Alle foto’s worden automatisch teruggebracht naar <strong>1500 pixels aan de lange zijde</strong> en zullen <strong>beneden de 1 MB</strong> zijn.
-            Velden met een <span class="req">*</span> zijn verplicht.
-          </p>
-          <form id="uploadForm">
-            <div class="upload-grid">
-              <div class="upload-field">
-                <label for="mfNaam">Naam fotograaf<span class="req">*</span></label>
-                <input id="mfNaam" type="text" required>
-              </div>
-              <div class="upload-field">
-                <label for="mfThema">Maand en thema<span class="req">*</span></label>
-                <input id="mfThema" type="text" placeholder="Bijv. december 2026 - Ritueel" required>
-              </div>
-              <div class="upload-field">
-                <label for="mfDiafragma">Diafragma<span class="req">*</span></label>
-                <input id="mfDiafragma" type="text" placeholder="Bijv. f/5.6" required>
-              </div>
-              <div class="upload-field">
-                <label for="mfIso">ISO<span class="req">*</span></label>
-                <input id="mfIso" type="number" placeholder="Bijv. 400" required>
-              </div>
-              <div class="upload-field">
-                <label for="mfSluitertijd">Sluitertijd<span class="req">*</span></label>
-                <input id="mfSluitertijd" type="text" placeholder="Bijv. 1/250 of 2s" required>
-              </div>
-              <div class="upload-field">
-                <label for="mfFoto">Foto<span class="req">*</span></label>
-                <input id="mfFoto" type="file" accept="image/jpeg,image/png,image/webp" required>
-              </div>
-            </div>
-            <p class="upload-note">
-              Bij het verkleinen worden originele EXIF-gegevens niet behouden. De drie opnamewaarden worden bij het bestand opgeslagen als beschrijving.
-            </p>
-            <button type="submit" id="mfSubmit">Foto uploaden</button>
-            <div id="uploadStatus" class="upload-status" role="status" aria-live="polite"></div>
-          </form>
-        </div>
+        <iframe id="uploadFrame" title="Maandfoto uploadformulier" referrerpolicy="no-referrer" allow="fullscreen"></iframe>
       </section>
     </section>
   </main>
@@ -381,100 +305,28 @@
       openFolder(id);
     };
 
-    async function prepareImageUnder1Mb(file) {
-      const maxSide = 1500;
-      const maxBytes = 1024 * 1024;
-      const bitmap = await createImageBitmap(file);
-      let w = bitmap.width, h = bitmap.height;
-      if (w > maxSide || h > maxSide) {
-        if (w >= h) { h = Math.round((h * maxSide) / w); w = maxSide; }
-        else { w = Math.round((w * maxSide) / h); h = maxSide; }
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(bitmap, 0, 0, w, h);
-      let q = 0.88;
-      let blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
-      while (blob && blob.size > maxBytes && q > 0.45) {
-        q -= 0.08;
-        blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
-      }
-      return blob;
-    }
-
     $('uploadOpen').onclick = () => {
       if (!token) return;
       $('portalBrowser').style.display = 'none';
       $('uploadSection').style.display = 'block';
-      $('uploadStatus').textContent = '';
+      $('uploadFrame').src = UPLOAD_URL;
     };
 
     $('uploadReset').onclick = () => {
-      $('uploadForm').reset();
-      $('uploadStatus').textContent = 'Formulier gereset.';
+      const f = $('uploadFrame');
+      f.src = 'about:blank';
+      setTimeout(() => { f.src = UPLOAD_URL; }, 50);
     };
 
     $('uploadBackToFolders').onclick = () => {
+      $('uploadFrame').src = 'about:blank';
       $('uploadSection').style.display = 'none';
       $('portalBrowser').style.display = 'block';
     };
 
-    $('uploadForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const file = $('mfFoto').files && $('mfFoto').files[0];
-      if (!file) { $('uploadStatus').textContent = 'Kies eerst een foto.'; return; }
-      $('mfSubmit').disabled = true;
-      $('uploadStatus').textContent = 'Foto verkleinen en uploaden...';
-      try {
-        const blob = await prepareImageUnder1Mb(file);
-        const reader = new FileReader();
-        const base64 = await new Promise((resolve, reject) => {
-          reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-        const payload = {
-          naam: $('mfNaam').value.trim(),
-          thema: $('mfThema').value.trim(),
-          diafragma: $('mfDiafragma').value.trim(),
-          iso: $('mfIso').value.trim(),
-          sluitertijd: $('mfSluitertijd').value.trim(),
-          filename: file.name.replace(/\.[^.]+$/, '') + '.jpg',
-          base64: base64
-        };
-        await new Promise((resolve, reject) => {
-          if (window.google && google.script && google.script.run && typeof google.script.run.uploadMaandfoto === 'function') {
-            google.script.run
-              .withSuccessHandler(res => {
-                if (res && res.ok === false) reject(Error(res.message || 'Upload geweigerd.'));
-                else resolve(res);
-              })
-              .withFailureHandler(err => reject(err || Error('Upload via Apps Script mislukt.')))
-              .uploadMaandfoto(token, payload);
-          } else {
-            fetch(UPLOAD_URL, {
-              method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify(payload)
-            })
-            .then(() => resolve())
-            .catch(err => reject(Error('Netwerkfout bij uploaden: ' + (err && err.message ? err.message : 'controleer de upload-URL.'))));
-          }
-        });
-        $('uploadStatus').textContent = 'Maandfoto verwerkt en verstuurd.';
-        $('uploadForm').reset();
-      } catch (err) {
-        $('uploadStatus').textContent = 'Fout bij uploaden: ' + (err && err.message ? err.message : err);
-      } finally {
-        $('mfSubmit').disabled = false;
-      }
-    };
-
     $('exit').onclick = () => {
       if ($('pdfDialog').open) $('pdfDialog').close();
+      $('uploadFrame').src = 'about:blank';
       google.script.run.logout(token);
       token = '';
       stack = [];
