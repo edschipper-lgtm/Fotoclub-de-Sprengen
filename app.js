@@ -1,4 +1,4 @@
-const APP_VERSION = 'v2.2';
+const APP_VERSION = 'v2.3';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v2.2//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v2.3//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -547,25 +547,51 @@ function extractMemberEntries(entry) {
   const extraPages = (siteData && (siteData.memberPages || siteData.members || (siteData.pages && siteData.pages.memberPages))) || null;
   const allPages = (siteData && siteData.pages) || {};
 
-  // Indexeer ook sub_11..sub_23 en member_* op genormaliseerde titel
+  // Indexeer sub_11..sub_23 en andere pagina's met echte foto's/tekst op titel
   const pagesByTitle = {};
   for (const [k, v] of Object.entries(allPages)) {
     if (!v || typeof v !== 'object') continue;
     const t = String(v.title || '').trim().toLowerCase();
-    if (t && (k.startsWith('sub_') || k.startsWith('member_') || k.startsWith('member-'))) {
+    if (!t) continue;
+    if (k.startsWith('sub_')) {
       pagesByTitle[t] = v;
+    } else if (!pagesByTitle[t] && (k.startsWith('member_') || k.startsWith('member-'))) {
+      const hasImgs = Array.isArray(v.images) && v.images.length > 0;
+      if (hasImgs) pagesByTitle[t] = v;
+    }
+  }
+
+  // Bouw ook een mapping vanuit entry.links ({ id: 'sub_14', label: 'Martin Dijkslag' })
+  const linkIdByName = {};
+  for (const l of links) {
+    if (!l || typeof l !== 'object') continue;
+    const id = String(l.id || '').trim();
+    const label = String(l.label || l.text || '').trim().toLowerCase();
+    if (id && label && allPages[id]) {
+      linkIdByName[label] = id;
     }
   }
 
   return list.map((m) => {
     const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const pageKeyCandidate =
+    const lowerName = m.name.toLowerCase();
+
+    // 1. Eerst zoeken via link-ID in entry.links (bijv. sub_11..sub_23)
+    const directLinkId = linkIdByName[lowerName] || Object.entries(linkIdByName).find(([lbl]) => lowerName.includes(lbl) || lbl.includes(lowerName))?.[1];
+    const directSubPage = directLinkId ? allPages[directLinkId] : null;
+
+    // 2. Daarna via pagesByTitle (sub_* krijgt voorrang)
+    const titlePage = pagesByTitle[lowerName];
+
+    // 3. Daarna via memberPages / member_* als die wél afbeeldingen of echte tekst heeft
+    const candidateExtra =
+      (extraPages && (extraPages[slug] || extraPages[m.name] || extraPages[lowerName])) ||
       allPages['member_' + slug] ||
       allPages['member-' + slug] ||
       allPages['lid-' + slug] ||
-      allPages[slug] ||
-      pagesByTitle[m.name.toLowerCase()];
-    const extra = (extraPages && (extraPages[slug] || extraPages[m.name] || extraPages[m.name.toLowerCase()])) || pageKeyCandidate;
+      allPages[slug];
+
+    const extra = directSubPage || titlePage || candidateExtra;
     let extraBlocks = [];
     let extraImages = [];
     let extraHref = '';
