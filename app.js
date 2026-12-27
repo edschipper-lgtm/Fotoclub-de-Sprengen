@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.2';
+const APP_VERSION = 'v1.3';
 
 document.title = `Fotoclub De Sprengen ${APP_VERSION}`;
 const badgeEl = document.getElementById('app-version-badge');
@@ -29,6 +29,29 @@ const PAGE_LABELS = {
   relay: '🔁 Estafettefoto’s',
   photomembers: '👥 Fotopagina’s van leden',
 };
+
+const DUTCH_MONTHS = {
+  januari: 0, februari: 1, maart: 2, april: 3, mei: 4, juni: 5,
+  juli: 6, augustus: 7, september: 8, oktober: 9, november: 10, december: 11,
+};
+
+// Standaardprogramma seizoen 2026-2027 als fallback naast site-content.json
+const DEFAULT_MEETINGS = [
+  { date: '2026-09-15', type: 'clubavond', title: 'Clubavond', note: 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.', location: 'De Heerd, Griftstraat 8, Heerde' },
+  { date: '2026-09-29', type: 'mentoravond', title: 'Mentoravond (Theo Bijker)', note: '19:30–22:00 uur in de Lounge bij De Heerd.', location: 'Lounge bij De Heerd, Heerde' },
+  { date: '2026-10-20', type: 'clubavond', title: 'Clubavond', note: 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.', location: 'De Heerd, Griftstraat 8, Heerde' },
+  { date: '2026-11-03', type: 'mentoravond', title: 'Mentoravond (Theo Bijker)', note: '19:30–22:00 uur in de Lounge bij De Heerd.', location: 'Lounge bij De Heerd, Heerde' },
+  { date: '2026-11-17', type: 'clubavond', title: 'Clubavond', note: 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.', location: 'De Heerd, Griftstraat 8, Heerde' },
+  { date: '2026-12-15', type: 'clubavond', title: 'Clubavond', note: 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.', location: 'De Heerd, Griftstraat 8, Heerde' },
+  { date: '2027-01-12', type: 'mentoravond', title: 'Mentoravond (Theo Bijker)', note: '19:30–22:00 uur in de Lounge bij De Heerd.', location: 'Lounge bij De Heerd, Heerde' },
+  { date: '2027-01-19', type: 'clubavond', title: 'Clubavond', note: 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.', location: 'De Heerd, Griftstraat 8, Heerde' },
+  { date: '2027-02-16', type: 'clubavond', title: 'Clubavond (Jaarvergadering)', note: 'Jaarverslag, jaarrekening en bestuursverkiezing.', location: 'De Heerd, Griftstraat 8, Heerde' },
+  { date: '2027-03-02', type: 'mentoravond', title: 'Mentoravond (Theo Bijker)', note: '19:30–22:00 uur in de Lounge bij De Heerd.', location: 'Lounge bij De Heerd, Heerde' },
+  { date: '2027-03-16', type: 'clubavond', title: 'Clubavond', note: 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.', location: 'De Heerd, Griftstraat 8, Heerde' },
+  { date: '2027-04-20', type: 'clubavond', title: 'Clubavond', note: 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.', location: 'De Heerd, Griftstraat 8, Heerde' },
+  { date: '2027-05-11', type: 'mentoravond', title: 'Mentoravond (Theo Bijker)', note: '19:30–22:00 uur in de Lounge bij De Heerd.', location: 'Lounge bij De Heerd, Heerde' },
+  { date: '2027-05-18', type: 'clubavond', title: 'Laatste clubavond', note: 'Presentatie estafettefoto’s en afsluitend een drankje en hapje.', location: 'De Heerd, Griftstraat 8, Heerde' },
+];
 
 let siteData = null;
 
@@ -71,6 +94,155 @@ function escapeHtml(str) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+}
+
+function parseProgramMeetings(programEntry) {
+  const blocks = programEntry && Array.isArray(programEntry.blocks) ? programEntry.blocks : [];
+  if (!blocks.length) return DEFAULT_MEETINGS;
+
+  const parsed = [];
+  let mode = 'clubavond';
+  const dateRe = /^(\d{1,2})\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\s+(20\d{2})$/i;
+
+  for (const raw of blocks) {
+    const line = String(raw).trim();
+    const low = line.toLowerCase();
+    if (low.includes('mentoravond')) {
+      mode = 'mentoravond';
+    } else if (low.includes('clubavonden')) {
+      mode = 'clubavond';
+    }
+    const m = line.match(dateRe);
+    if (m) {
+      const day = String(parseInt(m[1], 10)).padStart(2, '0');
+      const monthIdx = DUTCH_MONTHS[m[2].toLowerCase()];
+      const month = String(monthIdx + 1).padStart(2, '0');
+      const year = m[3];
+      const iso = `${year}-${month}-${day}`;
+      let title = mode === 'mentoravond' ? 'Mentoravond (Theo Bijker)' : 'Clubavond';
+      let note = mode === 'mentoravond'
+        ? '19:30–22:00 uur in de Lounge bij De Heerd.'
+        : 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.';
+      let location = mode === 'mentoravond'
+        ? 'Lounge bij De Heerd, Heerde'
+        : 'De Heerd, Griftstraat 8, Heerde';
+
+      if (iso === '2027-02-16') {
+        title = 'Clubavond (Jaarvergadering)';
+        note = 'Jaarverslag, jaarrekening en bestuursverkiezing.';
+      } else if (iso === '2027-05-18') {
+        title = 'Laatste clubavond';
+        note = 'Presentatie estafettefoto’s en afsluitend een drankje en hapje.';
+      }
+
+      if (!parsed.some((p) => p.date === iso && p.type === mode)) {
+        parsed.push({ date: iso, type: mode, title, note, location });
+      }
+    }
+  }
+
+  return parsed.length ? parsed.sort((a, b) => a.date.localeCompare(b.date)) : DEFAULT_MEETINGS;
+}
+
+function formatDutchDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString('nl-NL', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function isTuesdayClubavond(meeting) {
+  const [y, m, d] = meeting.date.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return meeting.type === 'clubavond' && dt.getDay() === 2;
+}
+
+function getSaturdayDeadline(meeting) {
+  const [y, m, d] = meeting.date.split('-').map(Number);
+  // Dinsdag (2) -> zaterdag ervoor is 3 dagen terug
+  const dl = new Date(y, m - 1, d - 3, 23, 59, 59);
+  return dl;
+}
+
+function buildCountdownHtml(meeting) {
+  if (!isTuesdayClubavond(meeting)) return '';
+  const dl = getSaturdayDeadline(meeting);
+  const now = new Date();
+  const diffMs = dl.getTime() - now.getTime();
+  const dlLabel = dl.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  if (diffMs <= 0) {
+    return `<div class="countdown-pill">⏱ De maandfoto moest uiterlijk de zaterdag ervoor (${escapeHtml(dlLabel)} om 23:59 uur) ingeleverd zijn.</div>`;
+  }
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+  return `<div class="countdown-pill" data-deadline="${dl.toISOString()}">⏱ Aftellen: nog ${days}d ${hours}u ${minutes}m — Maandfoto uiterlijk de zaterdag ervoor (${escapeHtml(dlLabel)}) om 23:59 uur inleveren.</div>`;
+}
+
+function downloadIcs(meeting) {
+  const [y, m, d] = meeting.date.split('-');
+  const start = `${y}${m}${d}T193000`;
+  const end = `${y}${m}${d}T220000`;
+  const uid = `${meeting.date}-${meeting.type}@fotoclubdesprengen.nl`;
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.3//NL',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTART;TZID=Europe/Amsterdam:${start}`,
+    `DTEND;TZID=Europe/Amsterdam:${end}`,
+    `SUMMARY:Fotoclub De Sprengen - ${meeting.title}`,
+    `DESCRIPTION:${meeting.note}`,
+    `LOCATION:${meeting.location}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('
+');
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `fotoclub-de-sprengen-${meeting.date}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function renderMeetingCard(m) {
+  const badgeClass = m.type === 'mentoravond' ? 'meeting-type mentor' : 'meeting-type';
+  const badgeLabel = m.type === 'mentoravond' ? 'Mentoravond' : 'Clubavond';
+  return `
+    <div class="meeting-card">
+      <div class="meeting-title-row">
+        <span class="meeting-date">${escapeHtml(formatDutchDate(m.date))}</span>
+        <span class="${badgeClass}">${badgeLabel}</span>
+      </div>
+      <div class="meeting-detail"><strong>${escapeHtml(m.title)}</strong> · ${escapeHtml(m.note)}</div>
+      <div class="meeting-detail">📍 ${escapeHtml(m.location)} · 19:30–22:00 uur</div>
+      ${buildCountdownHtml(m)}
+      <div class="meeting-actions">
+        <button type="button" class="btn btn-outline" data-ics-date="${m.date}" data-ics-type="${m.type}">📅 Zet in agenda</button>
+      </div>
+    </div>
+  `;
+}
+
+function bindIcsButtons(meetings) {
+  document.querySelectorAll('[data-ics-date]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = meetings.find((x) => x.date === btn.dataset.icsDate && x.type === btn.dataset.icsType);
+      if (m) downloadIcs(m);
+    });
+  });
 }
 
 function renderEntryContent(entry, key) {
@@ -129,8 +301,64 @@ async function renderPage(key) {
   try {
     const data = await loadSiteContent();
     const pages = data.pages || {};
-    const entry = getPageEntry(pages, key);
+    const programEntry = getPageEntry(pages, 'jaarprogramma');
+    const meetings = parseProgramMeetings(programEntry);
 
+    if (key === 'home') {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const upcoming = meetings.filter((m) => m.date >= todayIso).slice(0, 2);
+      const homeEntry = getPageEntry(pages, 'home');
+      root.innerHTML = `
+        <div class="card">
+          <h2 style="margin-top:0;">📅 Eerstkomende 2 bijeenkomsten</h2>
+          <div class="upcoming-grid">
+            ${upcoming.length ? upcoming.map(renderMeetingCard).join('') : '<p class="text-block">Geen komende bijeenkomsten gevonden.</p>'}
+          </div>
+        </div>
+        <div class="card">
+          <h2 style="margin-top:0;">${PAGE_LABELS.home}</h2>
+          ${homeEntry ? renderEntryContent(homeEntry, 'home') : '<p class="text-block">Welkom bij Fotoclub De Sprengen.</p>'}
+          <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
+        </div>
+      `;
+      bindIcsButtons(meetings);
+      return;
+    }
+
+    if (key === 'jaarprogramma') {
+      const byYear = {};
+      for (const m of meetings) {
+        const y = m.date.slice(0, 4);
+        if (!byYear[y]) byYear[y] = [];
+        byYear[y].push(m);
+      }
+      const years = Object.keys(byYear).sort();
+      const columnsHtml = years.map((y) => `
+        <div class="year-column">
+          <h3>${escapeHtml(y)}</h3>
+          ${byYear[y].map(renderMeetingCard).join('')}
+        </div>
+      `).join('');
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="page-header">
+            <h2 style="margin:0;">${PAGE_LABELS.jaarprogramma}</h2>
+            <button class="btn" id="btn-back-home">← Terug</button>
+          </div>
+          <p class="text-block">Overzicht per jaar met agindaknop per bijeenkomst. Bij clubavonden op dinsdag zie je direct de aftelmelding voor de maandfoto-deadline (zaterdag ervoor om 23:59 uur).</p>
+          <div class="program-grid">
+            ${columnsHtml}
+          </div>
+          <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
+        </div>
+      `;
+      document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+      bindIcsButtons(meetings);
+      return;
+    }
+
+    const entry = getPageEntry(pages, key);
     let subNavHtml = '';
     if (key === 'fotos' || ['month', 'relay', 'photomembers'].includes(key)) {
       subNavHtml = `

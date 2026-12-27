@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fotoclub De Sprengen v1.2</title>
+  <title>Fotoclub De Sprengen v1.3</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="logo.jpg" />
   <style>
@@ -16,6 +16,9 @@
       --text: #16242f;
       --muted: #526370;
       --border: #d8e2e9;
+      --warn-bg: #fff5e2;
+      --warn-border: #f0c36d;
+      --warn-text: #6d4700;
     }
     * { box-sizing: border-box; }
     body {
@@ -103,7 +106,7 @@
       border-color: var(--primary);
     }
     .container {
-      max-width: 980px;
+      max-width: 1020px;
       margin: 24px auto;
       padding: 0 16px;
     }
@@ -126,14 +129,26 @@
     .btn {
       border: none;
       border-radius: 8px;
-      padding: 9px 14px;
-      font-size: 14px;
+      padding: 8px 13px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       background: var(--primary);
       color: #fff;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .btn:hover { background: var(--primary-hover); }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+    .btn-outline:hover {
+      background: var(--surface-soft);
+    }
     .sub-nav {
       display: flex;
       flex-wrap: wrap;
@@ -142,7 +157,7 @@
     }
     .text-block {
       line-height: 1.55;
-      margin: 10px 0;
+      margin: 8px 0;
     }
     .img-grid {
       display: grid;
@@ -174,6 +189,100 @@
     .link-list a {
       color: var(--primary);
     }
+    /* Jaarprogramma & Home upcoming */
+    .program-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+    @media (max-width: 720px) {
+      .program-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .year-column {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .year-column h3 {
+      margin: 0 0 12px;
+      color: var(--primary);
+      font-size: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    .meeting-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .meeting-card:last-child {
+      margin-bottom: 0;
+    }
+    .meeting-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .meeting-type {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e1eef5;
+      color: var(--primary);
+    }
+    .meeting-type.mentor {
+      background: #efe6f7;
+      color: #5b2d82;
+    }
+    .meeting-date {
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .meeting-detail {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .countdown-pill {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      font-weight: 600;
+    }
+    .upcoming-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 10px;
+    }
+    @media (max-width: 720px) {
+      .upcoming-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .meeting-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
   </style>
 </head>
 <body>
@@ -185,7 +294,7 @@
     <div>
       <div class="site-title-row">
         <h1 class="site-title">Fotoclub De Sprengen</h1>
-        <span class="version-badge" id="app-version-badge">v1.2</span>
+        <span class="version-badge" id="app-version-badge">v1.3</span>
       </div>
       <p class="site-subtitle">Samen beter fotograferen · Heerde</p>
     </div>
