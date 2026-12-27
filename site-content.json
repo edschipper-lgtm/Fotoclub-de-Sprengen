@@ -1,13 +1,5 @@
 {
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-  "updated": "2026-12-27 19:16 UTC",
-=======
-  "updated": "2026-12-27 19:17 UTC",
->>>>>>> Stashed changes
-=======
-  "updated": "2026-12-27 19:27 UTC",
->>>>>>> Stashed changes
+  "updated": "2026-12-27 20:38 UTC",
   "pages": {
     "home": {
       "title": "WELKOM OP ONZE WEBSITE",
@@ -185,15 +177,15 @@
       "links": [
         {
           "id": "workshops",
-          "label": "#  Foto's uit workshops"
+          "label": "#  Foto's uit workshops"
         },
         {
           "id": "month",
-          "label": "#  Maandfoto's"
+          "label": "#  Maandfoto's"
         },
         {
           "id": "relay",
-          "label": "#  Estafettefoto's"
+          "label": "#  Estafettefoto's"
         },
         {
           "id": "photomembers",
@@ -612,110 +604,6 @@
           "label": "Miranda van Triest"
         }
       ],
-      "images": []
-    },
-    "member_babs-boelens": {
-      "title": "Babs Boelens",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_ben-van-damme": {
-      "title": "Ben van Damme",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_martin-dijkslag": {
-      "title": "Martin Dijkslag",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_dick-de-groot": {
-      "title": "Dick de Groot",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_herman-hollak": {
-      "title": "Herman Hollak",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_maria-jutten": {
-      "title": "Maria Jutten",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_henk-leurink": {
-      "title": "Henk Leurink",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_martin-mornout": {
-      "title": "Martin Mornout",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_gerda-rorije": {
-      "title": "Gerda Rorije",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_jannes-rosman": {
-      "title": "Jannes Rosman",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_ed-schipper": {
-      "title": "Ed Schipper",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_gerhard-tibben": {
-      "title": "Gerhard Tibben",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
-      "images": []
-    },
-    "member_miranda-van-triest": {
-      "title": "Miranda van Triest",
-      "blocks": [
-        "Openbare fotopagina van dit clublid. Foto’s verschijnen na synchronisatie."
-      ],
-      "links": [],
       "images": []
     },
     "sub_11": {
