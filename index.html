@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fotoclub De Sprengen v1.6</title>
+  <title>Fotoclub De Sprengen v1.7</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="logo.jpg" />
   <style>
@@ -341,137 +341,33 @@
       font-weight: 700;
       cursor: pointer;
     }
-    /* Leden / Login / Upload */
-    .login-form {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-top: 12px;
-      max-width: 440px;
-    }
-    .login-row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    .login-input, .form-input, .form-select {
-      padding: 9px 12px;
+    /* Ledenportaal iframe */
+    .portal-frame-wrap {
       border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 14px;
+      border-radius: 12px;
+      overflow: hidden;
       background: #fff;
-      color: var(--text);
+      min-height: 640px;
     }
-    .login-input {
-      flex: 1 1 220px;
-      min-width: 200px;
-    }
-    .checkbox-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      color: var(--muted);
-      cursor: pointer;
-      user-select: none;
-    }
-    .login-error {
-      color: #b42318;
-      font-size: 13px;
-      margin-top: 4px;
-      font-weight: 600;
+    .portal-frame {
+      width: 100%;
+      height: 74vh;
+      min-height: 580px;
+      border: 0;
+      display: block;
+      background: #fff;
     }
     .status-box {
       border-radius: 10px;
       padding: 10px 14px;
       font-size: 13px;
-      margin-top: 12px;
+      margin-bottom: 12px;
       font-weight: 600;
-    }
-    .status-box.ok {
-      background: var(--ok-bg);
-      border: 1px solid var(--ok-border);
-      color: var(--ok-text);
     }
     .status-box.warn {
       background: var(--warn-bg);
       border: 1px solid var(--warn-border);
       color: var(--warn-text);
-    }
-    .maandfoto-info-card {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
-      margin-top: 12px;
-    }
-    .upload-panel {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-      margin-top: 14px;
-      display: none;
-    }
-    .upload-panel.open {
-      display: block;
-    }
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin-top: 10px;
-    }
-    @media (max-width: 720px) {
-      .form-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-    .form-field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .form-field label {
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .upload-preview-wrap {
-      margin-top: 12px;
-      display: none;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .upload-preview-wrap.visible {
-      display: flex;
-    }
-    .upload-preview-img {
-      width: 140px;
-      height: 100px;
-      object-fit: cover;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-    }
-    .folder-list {
-      display: grid;
-      gap: 10px;
-      margin-top: 14px;
-    }
-    .folder-item {
-      background: var(--primary);
-      color: #fff;
-      padding: 12px 16px;
-      border-radius: 10px;
-      font-weight: 600;
-    }
-    .drive-file-list {
-      margin-top: 10px;
-      padding-left: 18px;
-    }
-    .drive-file-list li {
-      margin: 6px 0;
     }
   </style>
 </head>
@@ -484,7 +380,7 @@
     <div>
       <div class="site-title-row">
         <h1 class="site-title">Fotoclub De Sprengen</h1>
-        <span class="version-badge" id="app-version-badge">v1.6</span>
+        <span class="version-badge" id="app-version-badge">v1.7</span>
       </div>
       <p class="site-subtitle">Samen beter fotograferen · Heerde</p>
     </div>

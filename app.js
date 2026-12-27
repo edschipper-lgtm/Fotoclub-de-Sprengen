@@ -1,18 +1,10 @@
-const APP_VERSION = 'v1.6';
-const LEDEN_STORAGE_KEY = 'fotoclub_leden_logged_in_v16';
-const DEFAULT_CLUB_PASSWORDS = ['desprengen', 'sprengen2026', 'heerde'];
+const APP_VERSION = 'v1.7';
 
-// Vul hier de Google OAuth Client ID (Web client) en optioneel de doelmap-ID op Google Drive in:
-const GOOGLE_OAUTH_CLIENT_ID = 'HIER_JOUW_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
-const GOOGLE_DRIVE_FOLDER_ID = 'HIER_JULLIE_MAANDFOTO_MAP_ID';
-const GOOGLE_DRIVE_URL = GOOGLE_DRIVE_FOLDER_ID.startsWith('HIER_')
-  ? 'https://drive.google.com/'
-  : `https://drive.google.com/drive/folders/${GOOGLE_DRIVE_FOLDER_ID}`;
+// Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
+const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbwygxRsnKb2V8m6NGVhtmMvxTqtv9fyq2ZiqG3amauzPlWknhVuz_hH13EPYHNKdXSO/exec';
 
-// Scopes passend bij de twee eerder verleende Google Drive-toegangen:
-// - Ledeninlog: drive.readonly
-// - Foto upload: drive.file
-const GOOGLE_DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
+// Losse upload-URL zoals in Login.html vermeld
+const UPLOAD_URL = PORTAL_EXEC_URL;
 
 document.title = `Fotoclub De Sprengen ${APP_VERSION}`;
 const badgeEl = document.getElementById('app-version-badge');
@@ -67,9 +59,6 @@ const DEFAULT_MEETINGS = [
 ];
 
 let siteData = null;
-let googleAccessToken = null;
-let preparedUploadBlob = null;
-let preparedUploadFilename = '';
 
 // --- Lightbox ---
 let lightboxImages = [];
@@ -261,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.6//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.7//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -342,326 +331,31 @@ function renderEntryContent(entry, key) {
   return `${blocksHtml}${linksHtml}${mediaHtml || (!blocksHtml ? '<p class="text-block">Geen inhoud beschikbaar.</p>' : '')}`;
 }
 
-// --- Google Identity Services Token Client ---
-let gisScriptLoading = null;
-function ensureGisLoaded() {
-  if (window.google && window.google.accounts && window.google.accounts.oauth2) {
-    return Promise.resolve();
-  }
-  if (gisScriptLoading) return gisScriptLoading;
-  gisScriptLoading = new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'https://accounts.google.com/gsi/client';
-    s.async = true;
-    s.defer = true;
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Google Identity Services kon niet worden geladen.'));
-    document.head.appendChild(s);
-  });
-  return gisScriptLoading;
-}
-
-function requestGoogleDriveToken() {
-  return new Promise(async (resolve, reject) => {
-    if (GOOGLE_OAUTH_CLIENT_ID.startsWith('HIER_')) {
-      reject(new Error('Vul eerst GOOGLE_OAUTH_CLIENT_ID in bovenaan app.js.'));
-      return;
-    }
-    try {
-      await ensureGisLoaded();
-      const tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: GOOGLE_OAUTH_CLIENT_ID,
-        scope: GOOGLE_DRIVE_SCOPES,
-        callback: (resp) => {
-          if (resp && resp.access_token) {
-            googleAccessToken = resp.access_token;
-            resolve(resp.access_token);
-          } else {
-            reject(new Error(resp?.error || 'Google Drive-toegang geannuleerd.'));
-          }
-        },
-      });
-      tokenClient.requestAccessToken({ prompt: googleAccessToken ? '' : 'consent' });
-    } catch (err) {
-      reject(err);
-    }
-  });
-}
-
-async function listDriveFoldersAndPdfs(token) {
-  const folderQuery = GOOGLE_DRIVE_FOLDER_ID.startsWith('HIER_')
-    ? "mimeType = 'application/vnd.google-apps.folder' and trashed = false"
-    : `'${GOOGLE_DRIVE_FOLDER_ID}' in parents and trashed = false`;
-
-  const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(folderQuery)}&pageSize=30&fields=files(id,name,mimeType,webViewLink)&orderBy=folder,name`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    throw new Error(`Google Drive API fout (${res.status})`);
-  }
-  const data = await res.json();
-  return Array.isArray(data.files) ? data.files : [];
-}
-
-async function resizePhotoForUpload(file) {
-  const maxSide = 1500;
-  const maxBytes = 1024 * 1024;
-  const bitmap = await createImageBitmap(file);
-  let width = bitmap.width;
-  let height = bitmap.height;
-
-  if (width > maxSide || height > maxSide) {
-    if (width >= height) {
-      height = Math.round((height * maxSide) / width);
-      width = maxSide;
-    } else {
-      width = Math.round((width * maxSide) / height);
-      height = maxSide;
-    }
-  }
-
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(bitmap, 0, 0, width, height);
-
-  let quality = 0.88;
-  let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-  while (blob && blob.size > maxBytes && quality > 0.45) {
-    quality -= 0.08;
-    blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-  }
-  return blob || file;
-}
-
-async function uploadPhotoToGoogleDrive(token, blob, filename, metadata) {
-  const boundary = '-------FotoclubDeSprengenBoundary';
-  const driveMeta = {
-    name: filename,
-    description: metadata,
-  };
-  if (!GOOGLE_DRIVE_FOLDER_ID.startsWith('HIER_')) {
-    driveMeta.parents = [GOOGLE_DRIVE_FOLDER_ID];
-  }
-
-  const metaPart =
-    `--${boundary}\r\n` +
-    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
-    `${JSON.stringify(driveMeta)}\r\n`;
-  const fileHeader =
-    `--${boundary}\r\n` +
-    `Content-Type: ${blob.type || 'image/jpeg'}\r\n\r\n`;
-  const endPart = `\r\n--${boundary}--\r\n`;
-
-  const body = new Blob([metaPart, fileHeader, blob, endPart], {
-    type: `multipart/related; boundary=${boundary}`,
-  });
-
-  const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body,
-  });
-  if (!res.ok) {
-    throw new Error(`Upload naar Google Drive mislukt (${res.status})`);
-  }
-  return res.json();
-}
-
 function renderLedenPage(root) {
-  const isLoggedIn = localStorage.getItem(LEDEN_STORAGE_KEY) === 'true';
-
-  if (!isLoggedIn) {
-    root.innerHTML = `
-      <div class="card">
-        <div class="page-header">
-          <h2 style="margin:0;">🔒 Inloggen voor clubleden</h2>
-          <button class="btn" id="btn-back-home">← Terug</button>
-        </div>
-        <p class="text-block">Voer eerst het gezamenlijke clubwachtwoord in om toegang te krijgen tot de Google Drive-omgeving en foto-upload.</p>
-        <form class="login-form" id="leden-login-form">
-          <div class="login-row">
-            <input type="password" class="login-input" id="leden-password" placeholder="Clubwachtwoord" required autocomplete="current-password" />
-            <button type="submit" class="btn">Inloggen</button>
-          </div>
-          <label class="checkbox-label">
-            <input type="checkbox" id="toggle-password-visibility" />
-            Toon wachtwoord
-          </label>
-        </form>
-        <div class="login-error" id="leden-login-error"></div>
-      </div>
-    `;
-
-    document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
-    document.getElementById('toggle-password-visibility')?.addEventListener('change', (e) => {
-      const inp = document.getElementById('leden-password');
-      if (inp) inp.type = e.target.checked ? 'text' : 'password';
-    });
-    document.getElementById('leden-login-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const val = (document.getElementById('leden-password')?.value || '').trim().toLowerCase();
-      if (DEFAULT_CLUB_PASSWORDS.includes(val)) {
-        localStorage.setItem(LEDEN_STORAGE_KEY, 'true');
-        renderLedenPage(root);
-      } else {
-        document.getElementById('leden-login-error').textContent = 'Onjuist wachtwoord. Probeer het opnieuw.';
-      }
-    });
-    return;
-  }
-
   root.innerHTML = `
     <div class="card">
       <div class="page-header">
-        <h2 style="margin:0;">🔓 Clubleden · Google Drive</h2>
+        <h2 style="margin:0;">🔒 Ledenportaal</h2>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-outline" id="btn-back-home">← Terug</button>
-          <button class="btn" id="btn-logout">Uitloggen</button>
+          <a href="${escapeHtml(PORTAL_EXEC_URL)}" target="_blank" rel="noopener" class="btn btn-outline">↗ Open in nieuw tabblad</a>
+          <button type="button" class="btn" id="btn-back-home">← Terug</button>
         </div>
       </div>
-
-      <div class="maandfoto-info-card">
-        <strong>Maandfoto</strong>
-        <p class="text-block">Je foto wordt automatisch verkleind naar 1500 pixels aan de langszijde en verkleind tot maximaal 1MB.</p>
-        <p class="text-block"><strong>Alle velden zijn verplicht *</strong></p>
+      <div class="status-box warn">
+        Het ledenportaal (<code>Login.html</code> + <code>Code.gs</code>) draait via Google Apps Script met server-side wachtwoordcontrole, PDF-viewer en maandfoto-upload.
       </div>
-
-      <div class="meeting-actions" style="margin-top:12px;">
-        <button type="button" class="btn" id="btn-maandfoto-insturen">📷 Maandfoto insturen</button>
-        <button type="button" class="btn btn-outline" id="btn-connect-drive">🔗 Verbind Google Drive (mappen &amp; pdf’s)</button>
-        <a href="${escapeHtml(GOOGLE_DRIVE_URL)}" target="_blank" rel="noopener" class="btn btn-outline">📁 Open Drive in nieuw tabblad</a>
+      <div class="portal-frame-wrap">
+        <iframe
+          src="${escapeHtml(PORTAL_EXEC_URL)}"
+          class="portal-frame"
+          title="Fotoclub De Sprengen Ledenportaal"
+          allow="fullscreen"
+        ></iframe>
       </div>
-
-      <div id="drive-status"></div>
-      <div id="drive-items"></div>
-
-      <div class="upload-panel" id="upload-panel">
-        <h3 style="margin-top:0;">📷 Maandfoto uploaden naar Google Drive</h3>
-        <form id="maandfoto-upload-form">
-          <div class="form-grid">
-            <div class="form-field">
-              <label for="mf-naam">Naam lid *</label>
-              <input type="text" id="mf-naam" class="form-input" required placeholder="Bijv. Jan Jansen" />
-            </div>
-            <div class="form-field">
-              <label for="mf-titel">Titel foto *</label>
-              <input type="text" id="mf-titel" class="form-input" required placeholder="Bijv. Mist boven de Sprengen" />
-            </div>
-          </div>
-          <div class="form-field" style="margin-top:10px;">
-            <label for="mf-bestand">Selecteer foto *</label>
-            <input type="file" id="mf-bestand" class="form-input" accept="image/jpeg,image/png,image/webp" required />
-          </div>
-          <div class="upload-preview-wrap" id="upload-preview-wrap">
-            <img id="upload-preview-img" class="upload-preview-img" alt="Voorbeeld maandfoto" />
-            <div class="meta-note" id="upload-preview-meta"></div>
-          </div>
-          <div class="meeting-actions" style="margin-top:14px;">
-            <button type="submit" class="btn" id="btn-submit-upload">⬆️ Upload naar Google Drive</button>
-          </div>
-        </form>
-        <div id="upload-status"></div>
-      </div>
-
-      <h3 style="margin-top:24px;">📁 Clubleden</h3>
-      <div class="folder-list">
-        <div class="folder-item">📁 Clubavond</div>
-        <div class="folder-item">📁 Opdrachten maandfoto</div>
-      </div>
+      <p class="meta-note">Versie ${APP_VERSION} · Controleer in Apps Script dat <em>Wie heeft toegang</em> op <strong>Iedereen</strong> staat en <code>XFrameOptionsMode.ALLOWALL</code> actief is.</p>
     </div>
   `;
-
   document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
-  document.getElementById('btn-logout')?.addEventListener('click', () => {
-    localStorage.removeItem(LEDEN_STORAGE_KEY);
-    googleAccessToken = null;
-    renderLedenPage(root);
-  });
-
-  document.getElementById('btn-maandfoto-insturen')?.addEventListener('click', () => {
-    document.getElementById('upload-panel')?.classList.toggle('open');
-  });
-
-  document.getElementById('btn-connect-drive')?.addEventListener('click', async () => {
-    const statusEl = document.getElementById('drive-status');
-    const itemsEl = document.getElementById('drive-items');
-    statusEl.innerHTML = '<div class="status-box warn">Bezig met verbinden met Google Drive…</div>';
-    try {
-      const token = await requestGoogleDriveToken();
-      const files = await listDriveFoldersAndPdfs(token);
-      statusEl.innerHTML = '<div class="status-box ok">Verbonden met Google Drive.</div>';
-      if (!files.length) {
-        itemsEl.innerHTML = '<p class="meta-note">Geen mappen of bestanden gevonden in de geselecteerde map.</p>';
-      } else {
-        itemsEl.innerHTML = `
-          <ul class="drive-file-list">
-            ${files.map((f) => {
-              const icon = f.mimeType === 'application/vnd.google-apps.folder' ? '📁' : '📄';
-              const link = f.webViewLink ? `<a href="${escapeHtml(f.webViewLink)}" target="_blank" rel="noopener">${escapeHtml(f.name)}</a>` : escapeHtml(f.name);
-              return `<li>${icon} ${link}</li>`;
-            }).join('')}
-          </ul>
-        `;
-      }
-    } catch (err) {
-      statusEl.innerHTML = `<div class="status-box warn">${escapeHtml(err.message)}</div>`;
-    }
-  });
-
-  document.getElementById('mf-bestand')?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    const previewWrap = document.getElementById('upload-preview-wrap');
-    const previewImg = document.getElementById('upload-preview-img');
-    const previewMeta = document.getElementById('upload-preview-meta');
-    if (!file) {
-      preparedUploadBlob = null;
-      previewWrap.classList.remove('visible');
-      return;
-    }
-    try {
-      preparedUploadBlob = await resizePhotoForUpload(file);
-      const safeName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-      preparedUploadFilename = safeName;
-      previewImg.src = URL.createObjectURL(preparedUploadBlob);
-      const kb = Math.round(preparedUploadBlob.size / 1024);
-      previewMeta.textContent = `Klaar voor upload: ${safeName} (${kb} KB, max 1500px / 1MB)`;
-      previewWrap.classList.add('visible');
-    } catch (err) {
-      preparedUploadBlob = file;
-      preparedUploadFilename = file.name;
-      previewImg.src = URL.createObjectURL(file);
-      previewMeta.textContent = `Origineel bestand geselecteerd: ${file.name}`;
-      previewWrap.classList.add('visible');
-    }
-  });
-
-  document.getElementById('maandfoto-upload-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const uploadStatus = document.getElementById('upload-status');
-    const naam = (document.getElementById('mf-naam')?.value || '').trim();
-    const titel = (document.getElementById('mf-titel')?.value || '').trim();
-    if (!preparedUploadBlob) {
-      uploadStatus.innerHTML = '<div class="status-box warn">Kies eerst een foto.</div>';
-      return;
-    }
-    uploadStatus.innerHTML = '<div class="status-box warn">Foto uploaden naar Google Drive…</div>';
-    try {
-      const token = googleAccessToken || await requestGoogleDriveToken();
-      const slugNaam = naam.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'lid';
-      const slugTitel = titel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'maandfoto';
-      const finalName = `maandfoto-${slugNaam}-${slugTitel}.jpg`;
-      const result = await uploadPhotoToGoogleDrive(token, preparedUploadBlob, finalName, `Lid: ${naam} | Titel: ${titel}`);
-      const linkHtml = result.webViewLink
-        ? ` <a href="${escapeHtml(result.webViewLink)}" target="_blank" rel="noopener">Bekijk in Drive</a>`
-        : '';
-      uploadStatus.innerHTML = `<div class="status-box ok">Geüpload als ${escapeHtml(result.name || finalName)}.${linkHtml}</div>`;
-    } catch (err) {
-      uploadStatus.innerHTML = `<div class="status-box warn">${escapeHtml(err.message)}</div>`;
-    }
-  });
 }
 
 async function renderPage(key) {
