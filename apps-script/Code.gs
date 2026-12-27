@@ -50,3 +50,24 @@ function getPdf(token,fileId){
  const f=DriveApp.getFileById(fileId);if(f.getSize()>8*1024*1024)throw Error('PDF is groter dan 8 MB. Gebruik voor dit bestand een andere beveiligde viewer.');
  return {name:f.getName(),base64:Utilities.base64Encode(f.getBlob().getBytes())};
 }
+
+function uploadMaandfoto(token, payload){
+  requireSession_(token);
+  const props = PropertiesService.getScriptProperties();
+  const folderId = props.getProperty('MAANDFOTO_FOLDER_ID') || props.getProperty('CLUBLEDEN_FOLDER_ID');
+  if(!folderId) throw Error('Geen uploadmap geconfigureerd.');
+  const folder = DriveApp.getFolderById(folderId);
+  const bytes = Utilities.base64Decode(String(payload.base64 || ''));
+  const name = String(payload.filename || 'maandfoto.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const blob = Utilities.newBlob(bytes, 'image/jpeg', name);
+  const file = folder.createFile(blob);
+  const desc = [
+    'Fotograaf: ' + String(payload.naam || ''),
+    'Thema: ' + String(payload.thema || ''),
+    'Diafragma: ' + String(payload.diafragma || ''),
+    'ISO: ' + String(payload.iso || ''),
+    'Sluitertijd: ' + String(payload.sluitertijd || '')
+  ].join(' | ');
+  file.setDescription(desc);
+  return { ok: true, id: file.getId(), name: file.getName() };
+}
