@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.21';
+const APP_VERSION = 'v1.22';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.21//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.22//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -440,6 +440,23 @@ function renderRelayEntryContent(entry) {
 }
 
 
+
+const CLUB_MEMBER_URLS = {
+  'Babs Boelens': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/babs-boelens/',
+  'Ben van Damme': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/ben-van-damme/',
+  'Martin Dijkslag': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/martin-dijkslag/',
+  'Dick de Groot': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/dick-de-groot/',
+  'Herman Hollak': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/herman-hollak/',
+  'Maria Jutten': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/maria-jutten/',
+  'Henk Leurink': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/henk-leurink/',
+  'Martin Mornout': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/martin-mornout/',
+  'Gerda Rorije': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/gerda-rorije/',
+  'Jannes Rosman': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/jannes-rosman/',
+  'Ed Schipper': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/ed-schipper/',
+  'Gerhard Tibben': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/gerhard-tibben/',
+  'Miranda van Triest': 'https://www.fotoclubdesprengen.nl/foto-s/fotopagina-s-leden/miranda-van-triest/',
+};
+
 function extractMemberEntries(entry) {
   const knownNames = [
     'Babs Boelens',
@@ -526,7 +543,30 @@ function extractMemberEntries(entry) {
     }
   });
 
-  return found.length ? found : knownNames.map((name) => ({ name, href: '', images: [] }));
+  const list = found.length ? found : knownNames.map((name) => ({ name, href: '', images: [], text: '', blocks: [] }));
+  const extraPages = (siteData && (siteData.memberPages || siteData.members || (siteData.pages && siteData.pages.memberPages))) || null;
+
+  return list.map((m) => {
+    const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const extra = extraPages && (extraPages[slug] || extraPages[m.name] || extraPages[m.name.toLowerCase()]);
+    let extraBlocks = [];
+    let extraImages = [];
+    let extraHref = '';
+
+    if (extra && typeof extra === 'object') {
+      if (Array.isArray(extra.blocks)) extraBlocks = extra.blocks.map((b) => String(b).trim()).filter(Boolean);
+      else if (extra.text) extraBlocks = [String(extra.text).trim()];
+      if (Array.isArray(extra.images)) extraImages = extra.images.map(extractImgSrc).filter(Boolean);
+      if (extra.url || extra.href) extraHref = String(extra.url || extra.href);
+    }
+
+    return {
+      ...m,
+      href: m.href || extraHref || CLUB_MEMBER_URLS[m.name] || '',
+      blocks: m.blocks && m.blocks.length ? m.blocks : extraBlocks,
+      images: m.images && m.images.length ? m.images : extraImages,
+    };
+  });
 }
 
 function renderPhotoMembersEntryContent(entry) {
@@ -558,7 +598,7 @@ function renderMemberDetailPage(root, entry, memberIdx, updatedLabel) {
 
   const textHtml = paragraphs.length
     ? paragraphs.map((p) => `<p class="text-block" style="margin:0 0 8px;">${escapeHtml(p)}</p>`).join('')
-    : `<p class="text-block" style="margin:0; color:#52687a;">Nog geen tekst beschikbaar voor ${escapeHtml(m.name)}.</p>`;
+    : `<p class="text-block" style="margin:0; color:#52687a;">De persoonlijke tekst van <strong>${escapeHtml(m.name)}</strong> staat op de clubwebsite. Gebruik de knop <em>Open op clubwebsite</em> hierboven om de volledige pagina te bekijken.</p>`;
 
   const imgsHtml = m.images && m.images.length
     ? `<div class="member-img-grid">${m.images.map((src, idx) => `
@@ -566,10 +606,10 @@ function renderMemberDetailPage(root, entry, memberIdx, updatedLabel) {
           <img src="${escapeHtml(src)}" alt="${escapeHtml(m.name)} foto ${idx + 1}" loading="lazy" />
         </figure>
       `).join('')}</div>`
-    : `<p class="text-block" style="margin:0; color:#52687a;">Nog geen foto’s gekoppeld voor ${escapeHtml(m.name)}.</p>`;
+    : `<p class="text-block" style="margin:0; color:#52687a;">De foto’s van <strong>${escapeHtml(m.name)}</strong> zijn nog niet opgenomen in <code>site-content.json</code>. Ze zijn direct te bekijken via <em>Open op clubwebsite</em>.</p>`;
 
   const extBtn = m.href
-    ? `<a href="${escapeHtml(m.href)}" target="_blank" rel="noopener" class="btn btn-outline">↗ Open fotopagina</a>`
+    ? `<a href="${escapeHtml(m.href)}" target="_blank" rel="noopener" class="btn btn-outline">↗ Open op clubwebsite</a>`
     : '';
 
   root.innerHTML = `
