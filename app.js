@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.16';
+const APP_VERSION = 'v1.17';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.16//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.17//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -334,6 +334,147 @@ function renderEntryContent(entry, key) {
 
   return `${blocksHtml}${linksHtml}${mediaHtml || (!blocksHtml ? '<p class="text-block">Geen inhoud beschikbaar.</p>' : '')}`;
 }
+function extractImgSrc(item) {
+  if (!item) return '';
+  if (typeof item === 'string') return item;
+  return item.src || item.url || item.href || item.image || '';
+}
+
+function extractImgCaption(item, fallback) {
+  if (item && typeof item === 'object') {
+    return item.caption || item.title || item.alt || item.name || fallback;
+  }
+  return fallback;
+}
+
+function renderMonthEntryContent(entry) {
+  const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+  const groups = Array.isArray(entry.groups) ? entry.groups : [];
+  const images = Array.isArray(entry.images) ? entry.images : [];
+
+  const sections = [];
+  let current = null;
+
+  for (const raw of blocks) {
+    const line = String(raw || '').trim();
+    if (!line) continue;
+    if (/^tik op de foto voor een groter beeld$/i.test(line)) continue;
+
+    const monthMatch = line.match(/^maandfoto\s+(.+)$/i);
+    const themeMatch = line.match(/^thema\s*:?\s*["“]?(.+?)["”]?$/i);
+
+    if (monthMatch) {
+      current = {
+        title: 'Maandfoto ' + monthMatch[1].trim(),
+        theme: '',
+        images: [],
+      };
+      sections.push(current);
+    } else if (themeMatch) {
+      if (!current) {
+        current = { title: 'Maandfoto', theme: themeMatch[1].trim(), images: [] };
+        sections.push(current);
+      } else {
+        current.theme = themeMatch[1].trim();
+      }
+    } else if (current) {
+      current.note = current.note ? current.note + ' ' + line : line;
+    }
+  }
+
+  // Koppel eventuele groepen (met images/items) aan bijpassende maand/thema of voeg toe
+  for (const g of groups) {
+    const gTitle = String(g.title || '').trim();
+    const gTheme = String(g.theme || '').trim();
+    const gImgs = Array.isArray(g.images) ? g.images : (Array.isArray(g.items) ? g.items : []);
+    const matched = sections.find((s) =>
+      (gTitle && s.title.toLowerCase().includes(gTitle.toLowerCase())) ||
+      (gTheme && s.theme.toLowerCase() === gTheme.toLowerCase())
+    );
+    if (matched) {
+      matched.images.push(...gImgs);
+    } else if (gImgs.length || gTitle) {
+      sections.push({
+        title: gTitle || 'Maandfoto',
+        theme: gTheme,
+        images: gImgs,
+      });
+    }
+  }
+
+  // Als entry.images een object/map per maand of thema is, koppel die ook
+  if (images && !Array.isArray(images) && typeof images === 'object') {
+    for (const [k, val] of Object.entries(images)) {
+      const list = Array.isArray(val) ? val : [];
+      const matched = sections.find((s) =>
+        s.title.toLowerCase().includes(k.toLowerCase()) ||
+        s.theme.toLowerCase().includes(k.toLowerCase())
+      );
+      if (matched) matched.images.push(...list);
+    }
+  }
+
+  // Fallback: als entry.images een platte lijst is met maand/thema in bestandsnaam of gelijk verdeeld
+  if (Array.isArray(images) && images.length && sections.length) {
+    const hasAnyGroupImages = sections.some((s) => s.images.length > 0);
+    if (!hasAnyGroupImages) {
+      let placed = 0;
+      for (const item of images) {
+        const src = extractImgSrc(item).toLowerCase();
+        const target = sections.find((s) => {
+          const slug = s.title.toLowerCase().replace(/^maandfoto\s+/, '').replace(/\s+/g, '-');
+          const themeSlug = s.theme.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+          return (slug && src.includes(slug)) || (themeSlug && src.includes(themeSlug));
+        });
+        if (target) {
+          target.images.push(item);
+          placed++;
+        }
+      }
+      if (placed === 0) {
+        sections[0].images.push(...images);
+      }
+    }
+  }
+
+  if (!sections.length) {
+    return renderEntryContent(entry, 'month');
+  }
+
+  const sectionsHtml = sections.map((sec) => {
+    const imgs = (sec.images || []).map((item, idx) => {
+      const src = extractImgSrc(item);
+      if (!src) return '';
+      const caption = extractImgCaption(item, `${sec.title} (${idx + 1})`);
+      return `
+        <figure class="month-img-card">
+          <img src="${escapeHtml(src)}" alt="${escapeHtml(caption)}" loading="lazy" />
+          <figcaption>${escapeHtml(caption)}</figcaption>
+        </figure>
+      `;
+    }).filter(Boolean).join('');
+
+    const bodyHtml = imgs
+      ? `<div class="month-img-grid">${imgs}</div>`
+      : `<p class="text-block" style="margin:0; color:#52687a; font-size:13.5px;">Nog geen foto’s gekoppeld voor dit thema.</p>`;
+
+    const countLabel = sec.images.length ? `${sec.images.length} foto’s` : '';
+    return `
+      <section class="month-section">
+        <div class="month-section-header">
+          <h3 class="month-section-title">${escapeHtml(sec.title)}</h3>
+          ${sec.theme ? `<span class="month-section-theme">Thema: “${escapeHtml(sec.theme)}”</span>` : ''}
+          ${countLabel ? `<span class="month-section-count">${escapeHtml(countLabel)}</span>` : ''}
+        </div>
+        ${sec.note ? `<p class="text-block" style="margin:0 0 10px;">${escapeHtml(sec.note)}</p>` : ''}
+        ${bodyHtml}
+      </section>
+    `;
+  }).join('');
+
+  return `<div class="month-sections">${sectionsHtml}</div>`;
+}
+
 
 function renderLedenPage(root) {
   const needsPortalUrl = !PORTAL_EXEC_URL || PORTAL_EXEC_URL.startsWith('HIER_');
@@ -551,7 +692,7 @@ async function renderPage(key) {
             <button class="btn" id="btn-back-home">← Terug</button>
           </div>
           ${subNavHtml}
-          ${renderEntryContent(entry, key)}
+          ${key === 'month' ? renderMonthEntryContent(entry) : renderEntryContent(entry, key)}
           <p class="meta-note">Versie ${APP_VERSION} · Laatste sync: ${escapeHtml(data.updated || 'onbekend')}</p>
         </div>
       `;
@@ -687,6 +828,83 @@ renderPage('home');
     max-height: calc(88dvh - 96px);
     border-radius: 8px;
   }
+}
+`;
+  document.head.appendChild(s);
+})();
+
+
+/* MONTH_GALLERY_STYLES */
+(function(){
+  const s = document.createElement('style');
+  s.textContent = `
+.month-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 10px;
+}
+.month-section {
+  border: 1px solid #d7e3ec;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #f8fbfd;
+}
+.month-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  border-bottom: 1px solid #dce6ee;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+.month-section-title {
+  margin: 0;
+  font-size: 17px;
+  color: #123653;
+}
+.month-section-theme {
+  font-size: 14.5px;
+  color: #18577e;
+  font-weight: 600;
+}
+.month-section-count {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: #52687a;
+}
+.month-img-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .month-img-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+.month-img-card {
+  margin: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #dce6ee;
+}
+.month-img-card img {
+  display: block;
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+}
+.month-img-card figcaption {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #3c5568;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 `;
   document.head.appendChild(s);
