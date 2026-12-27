@@ -35,7 +35,6 @@ const DUTCH_MONTHS = {
   juli: 6, augustus: 7, september: 8, oktober: 9, november: 10, december: 11,
 };
 
-// Standaardprogramma seizoen 2026-2027 als fallback naast site-content.json
 const DEFAULT_MEETINGS = [
   { date: '2026-09-15', type: 'clubavond', title: 'Clubavond', note: 'Afspraken vorige clubavond, lopende zaken, maandfoto’s bespreken.', location: 'De Heerd, Griftstraat 8, Heerde' },
   { date: '2026-09-29', type: 'mentoravond', title: 'Mentoravond (Theo Bijker)', note: '19:30–22:00 uur in de Lounge bij De Heerd.', location: 'Lounge bij De Heerd, Heerde' },
@@ -163,9 +162,7 @@ function isTuesdayClubavond(meeting) {
 
 function getSaturdayDeadline(meeting) {
   const [y, m, d] = meeting.date.split('-').map(Number);
-  // Dinsdag (2) -> zaterdag ervoor is 3 dagen terug
-  const dl = new Date(y, m - 1, d - 3, 23, 59, 59);
-  return dl;
+  return new Date(y, m - 1, d - 3, 23, 59, 59);
 }
 
 function buildCountdownHtml(meeting) {
@@ -203,8 +200,7 @@ function downloadIcs(meeting) {
     `LOCATION:${meeting.location}`,
     'END:VEVENT',
     'END:VCALENDAR',
-  ].join('
-');
+  ].join('\r\n');
 
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -346,7 +342,7 @@ async function renderPage(key) {
             <h2 style="margin:0;">${PAGE_LABELS.jaarprogramma}</h2>
             <button class="btn" id="btn-back-home">← Terug</button>
           </div>
-          <p class="text-block">Overzicht per jaar met agindaknop per bijeenkomst. Bij clubavonden op dinsdag zie je direct de aftelmelding voor de maandfoto-deadline (zaterdag ervoor om 23:59 uur).</p>
+          <p class="text-block">Overzicht per jaar met agendaknop per bijeenkomst. Bij clubavonden op dinsdag zie je direct de aftelmelding voor de maandfoto-deadline (zaterdag ervoor om 23:59 uur).</p>
           <div class="program-grid">
             ${columnsHtml}
           </div>
