@@ -1,7 +1,7 @@
 const APP_VERSION = 'v1.8';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
-const PORTAL_EXEC_URL = 'HIER_JOUW_LEDENPORTAAL_EXEC_URL';
+const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
 
 // Aparte upload-URL voor het maandfoto-uploadformulier (zoals in Login.html)
 const UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbwygxRsnKb2V8m6NGVhtmMvxTqtv9fyq2ZiqG3amauzPlWknhVuz_hH13EPYHNKdXSO/exec';
