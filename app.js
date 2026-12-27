@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.14';
+const APP_VERSION = 'v1.15';
 
 // Apps Script Web-app URL voor het ledenportaal (doGet -> Login.html met google.script.run)
 const PORTAL_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx_Mf0zTHEdq3-m-pPsaufG4jyR5eqdIMq2vFCM--vtSyGknp2sEK2H_VWTyuDccht3/exec';
@@ -250,7 +250,7 @@ function downloadIcs(meeting) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.14//NL',
+    'PRODID:-//Fotoclub De Sprengen//Jaarprogramma v1.15//NL',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTART;TZID=Europe/Amsterdam:${start}`,
@@ -503,3 +503,117 @@ document.querySelectorAll('#main-nav .nav-btn').forEach((btn) => {
 });
 
 renderPage('home');
+
+/* CONTACT_STYLES */
+(function(){
+  const s = document.createElement('style');
+  s.textContent = `
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+.contact-section {
+  border: 1px solid #d7e3ec;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #f8fbfd;
+}
+.contact-section h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #123653;
+  border-bottom: 1px solid #dce6ee;
+  padding-bottom: 6px;
+}
+.contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.contact-list li {
+  padding: 4px 0;
+  font-size: 14.5px;
+}
+.contact-email-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #18577e;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.contact-email-btn:hover {
+  background: #12415f;
+}
+`;
+  document.head.appendChild(s);
+})();
+
+function renderContactPage(root) {
+  root.innerHTML = `
+    <div class="card">
+      <div class="page-header">
+        <h2 style="margin:0;">✉ Contact</h2>
+        <button type="button" class="btn" id="btn-back-home">← Terug</button>
+      </div>
+
+      <div class="contact-grid">
+        <section class="contact-section" aria-label="Bestuur">
+          <h3>Bestuur Fotoclub De Sprengen</h3>
+          <ul class="contact-list">
+            <li><strong>Voorzitter:</strong> Wim Holtrop</li>
+            <li><strong>Secretaris:</strong> Martin Mornout</li>
+            <li><strong>2e Secretaris:</strong> Ed Schipper</li>
+            <li><strong>Penningmeester:</strong> Gerhard Tibben</li>
+            <li><strong>Bestuurslid:</strong> Miranda van Triest</li>
+            <li><strong>Bestuurslid:</strong> Babs Boelens</li>
+            <li><strong>Bestuurslid:</strong> Martin Dijkslag</li>
+          </ul>
+        </section>
+
+        <section class="contact-section" aria-label="Bezoekadres">
+          <h3>Bezoekadres</h3>
+          <p class="text-block" style="margin:0 0 8px;">
+            <strong>Dorpshuis De Heerd</strong><br />
+            Griftstraat 8 in Heerde
+          </p>
+          <p class="text-block" style="margin:0; font-size:14px; color:#3c5568;">
+            De ledenavonden zijn de 3e dinsdag van de maand en beginnen om 19.30 uur.
+          </p>
+        </section>
+
+        <section class="contact-section" aria-label="Correspondentie">
+          <h3>Correspondentie</h3>
+          <p class="text-block" style="margin:0 0 10px;">
+            <strong>Secretariaat</strong><br />
+            p/a M. Mornout<br />
+            Prof. Jonkerlaan 2<br />
+            8181 GJ Heerde
+          </p>
+          <a class="contact-email-btn" href="mailto:fotoclubdesprengen@gmail.com">
+            ✉ E-mail: fotoclubdesprengen@gmail.com
+          </a>
+        </section>
+
+        <section class="contact-section" aria-label="Stuur ons een bericht">
+          <h3>Stuur ons een bericht</h3>
+          <p class="text-block" style="margin:0 0 10px;">
+            Heeft u een vraag of wilt u ons iets melden? Stuur ons een bericht en we laten zo snel mogelijk iets horen.
+          </p>
+          <a class="contact-email-btn" href="mailto:fotoclubdesprengen@gmail.com?subject=Bericht%20via%20Fotoclub%20De%20Sprengen%20app">
+            ✉ Bericht versturen
+          </a>
+        </section>
+      </div>
+    </div>
+  `;
+  document.getElementById('btn-back-home')?.addEventListener('click', () => renderPage('home'));
+}
